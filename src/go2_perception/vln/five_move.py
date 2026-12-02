@@ -23,6 +23,7 @@ SCHEMA = "go2-five-move-episode-v1"
 TRACK_HEADING_RAD = math.radians(6)
 TRACK_TRANSLATION_M = 0.8
 TRACK_MAX = 2
+EMERGENCY_STOP_CODE = 1002  # robot error_code while the remote's emergency stop is latched
 TERMINAL = {
     "GOAL_CONFIRMED",
     "MODEL_STOPPED_ARRIVAL_UNVERIFIED",
@@ -448,6 +449,11 @@ class EpisodeExecutor(Executor):
         validate_record("execution_result", result, 2)
         if self.cancelled.is_set():
             return self.tick()
+        if any((e.get("robot_state") or {}).get("error_code") == EMERGENCY_STOP_CODE for e in result["events"]):
+            # The remote's emergency stop latches error_code 1002 and freezes the robot standing
+            # (docs/GO2_HARDWARE_READINESS.md); say so instead of the controller's generic refusal.
+            return self.finish("SENSOR_OR_CONTROL_FAILURE",
+                               "robot_emergency_stop_engaged: clear it on the remote, then start a new episode")
         if result["status"] == "failed" or not m.get("stop_verified"):
             return self.finish("SENSOR_OR_CONTROL_FAILURE", result["reason"])
         if any(word in result["reason"].lower() for word in ("operator", "override", "intervention")):

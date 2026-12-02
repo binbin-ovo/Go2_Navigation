@@ -931,3 +931,21 @@ def test_arrival_cannot_be_confirmed_before_the_robot_has_moved():
     assert ex.arrival_review_available() is False
     ex.attempts.append({"mode": "APPROACH"})  # after a move, the operator may judge arrival
     assert ex.arrival_review_available() is True
+
+
+def test_emergency_stop_on_the_remote_is_reported_plainly():
+    # 2026-12-02 LrLeJm: the remote's emergency stop (error_code 1002) refused the first move and the
+    # episode only said "operator is using the remote".
+    ex, _ = episode()
+    real = ex._fake_motion
+
+    def latched(action, result, **kwargs):
+        out = real(action, result, **kwargs)
+        out["events"].append({"event": "current_guards", "robot_state": {"error_code": 1002}})
+        out.update(status="failed", reason="executor_exception: operator is using the remote")
+        return out
+
+    ex._fake_motion = latched
+    ex.observe(observation(ex, 1))
+    assert ex.outcome == "SENSOR_OR_CONTROL_FAILURE"
+    assert ex.reason.startswith("robot_emergency_stop_engaged")

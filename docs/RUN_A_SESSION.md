@@ -72,6 +72,8 @@ GO2_SUPERVISED_LIVE=1 "$GO2_WORKSPACE/envs/core/bin/python" app.py supervised --
 
 Open `http://127.0.0.1:8766/` and press **Start autonomous navigation**. Nothing else is asked: launching with `--autonomous` is your statement that the area is inspected and you can intervene, and the system enrolls the model's own mark as the target whenever it would have asked you to identify it. Every automatic decision is logged in the run. The robot can therefore head for a wrong object if the model marks one; **STOP EPISODE** and the remote still stop it at any time, and all LiDAR, area, move and time limits still apply.
 
+If the episode ends with `robot_emergency_stop_engaged` (or the robot never moves and its status shows `error_code` 1002), the remote's emergency stop is latched. Clear it on the remote so the Go2 stands normally again, keep your hands off the sticks, then quit and start a new episode.
+
 ## 4. Finish
 
 Type `quit` and Enter in the Terminal, or press Ctrl-C. The record is in `$GO2_WORKSPACE/runs/five_move/trial-*/` (private, never committed).
