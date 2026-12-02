@@ -55,10 +55,10 @@ GO2_SUPERVISED_LIVE=1 "$GO2_WORKSPACE/envs/core/bin/python" app.py supervised --
 Wait for `Display: http://127.0.0.1:8766/` (the model takes about 45 s to load), then open that page:
 
 1. Type the target (for example `dishwasher`) and your name, tick both boxes after inspecting the area, and press **Authorize episode**.
-2. When the page says *identify_or_reject_current_mark*, drag a tight rectangle around the target on image B. If the box does not appear, click an empty part of the page and drag again. Then press **This is the requested target**, or **This is a different object**.
+2. When the page says *identify_or_reject_current_mark*, drag a tight rectangle around the target on image B. If the box does not appear, click an empty part of the page and drag again. Then press **This is the requested target**, or **This is a different object**. This is what lets the Go2 start walking and turning toward it.
 3. If it later says *reidentify_after_new_view*, do the same on the new image.
 4. **STOP EPISODE** stops the robot at any time.
-5. If the model stops at the target (*MODEL_STOPPED_ARRIVAL_UNVERIFIED*) and the Go2 is really there, press **I confirm arrival on this image** (`GOAL_CONFIRMED`).
+5. Only when the Go2 is really at the target (usually after the model stops, *MODEL_STOPPED_ARRIVAL_UNVERIFIED*), press **Robot has arrived: end the episode** (`GOAL_CONFIRMED`). It ends the episode at once, so it is not offered before the first move.
 
 Limits per episode: 5 moves, 360 s, 3 m from the start, forward steps 0.30–0.60 m at 1.0 m/s, turns 20–30° at 2.0 rad/s. The Go2's own obstacle avoidance stays on.
 

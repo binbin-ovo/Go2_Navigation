@@ -73,7 +73,9 @@ class EpisodeExecutor(Executor):
     def arrival_review_available(self):
         if not self.last or self.cancelled.is_set() or self.retain_lock:
             return False
-        eligible = self.state == "IDENTIFYING" or self.outcome in (
+        # Before any move the operator is identifying the target, not judging arrival
+        # (2026-12-02 m1epuD ended as GOAL_CONFIRMED with 0 moves from the identify step).
+        eligible = self.state == "IDENTIFYING" and len(self.attempts) > 0 or self.outcome in (
             "MODEL_STOPPED_ARRIVAL_UNVERIFIED",
             "MOVE_BUDGET_EXHAUSTED",
         )

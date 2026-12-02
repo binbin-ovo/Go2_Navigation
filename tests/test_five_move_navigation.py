@@ -920,3 +920,14 @@ def test_heading_tracking_keeps_a_verified_instance_through_featureless_views():
     forged = dict(tracked, tracking=dict(tracked["tracking"], heading_error_rad=0.5))
     with pytest.raises(Hold, match="insufficient_tracking_evidence"):
         supported_ground(ex.grant, prop, forged)
+
+
+def test_arrival_cannot_be_confirmed_before_the_robot_has_moved():
+    # 2026-12-02 m1epuD: pressing the arrival button at the first identify step ended the
+    # episode as GOAL_CONFIRMED with 0 moves.
+    ex, _ = episode()
+    ex.observe(observation(ex, 1, angle=3, status="needs_identification"))
+    assert ex.state == "IDENTIFYING" and not ex.attempts
+    assert ex.arrival_review_available() is False
+    ex.attempts.append({"mode": "APPROACH"})  # after a move, the operator may judge arrival
+    assert ex.arrival_review_available() is True

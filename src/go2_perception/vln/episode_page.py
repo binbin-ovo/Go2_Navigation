@@ -14,7 +14,7 @@ CONTROLS = """
 <p id="estatus" role="status"></p><div id="eidentify" hidden>
 For Identify or Reject, first drag a tight rectangle around the candidate on the exact image in panel B. Unsure requests a new view.
 <button id="eyes">This is the requested target</button><button id="eno">This is a different object</button><button id="euncertain">Unsure · seek another view</button></div>
-<button id="egoal" hidden>I confirm arrival on this image</button><pre id="etrace"></pre></section>
+<button id="egoal" hidden>Robot has arrived: end the episode</button><pre id="etrace"></pre></section>
 """
 
 SCRIPT = """
