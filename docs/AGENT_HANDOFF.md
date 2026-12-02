@@ -96,6 +96,8 @@ Open for Codex: plain targets (dishwasher) remain weak for instance matching clo
 
 - Episodes may last up to 360 s (history 370 s, 2048 source frames). `hardware/update_camera_bound.py` pins a new boot's bound from `capture_latency.py` evidence; `docs/RUN_A_SESSION.md` is the operator's own runbook from power-on to a finished episode.
 
+- One-click autonomous mode (`app.py supervised --autonomous --target … --operator …`): the launch option is the area and supervision attestation, and the episode enrolls the model's own mark (boxes of three sizes around it, else a new view) wherever it would ask the operator. Logged as `episode_autonomous_authorization` / `episode_autonomous_identification`. It removes the human identity check that prevented wrong-object approaches on November 19; the physical guards are unchanged. The arrival button is offered only after a move.
+
 Open for Codex: heading tracking and the 0.60 m policy step are new and validated on one success; recognition of plain targets close up still needs operator re-identification at times; arrival remains an operator judgement.
 
 ## Development handoff — physical evidence and the five-move policy

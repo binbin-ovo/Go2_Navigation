@@ -229,6 +229,8 @@ def test_public_supervised_limits_are_forwarded_and_validated(monkeypatch):
     assert len(commands) == 1
     app.supervised_operator(["--prepare-only", "--episode-seconds", "360"])  # room for re-identification
     assert commands[1][-5:-4] == ("360.0",)
+    app.supervised_operator(["--prepare-only", "--autonomous", "--target", "dishwasher", "--operator", "yushan"])
+    assert commands[2][-5:] == ("--autonomous", "--target", "dishwasher", "--operator", "yushan")
 
 
 @pytest.mark.parametrize("profile,version", [("legacy-first-row", 1), ("go2-effective-v1", 2)])

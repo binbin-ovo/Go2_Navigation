@@ -62,6 +62,16 @@ Wait for `Display: http://127.0.0.1:8766/` (the model takes about 45 s to load),
 
 Limits per episode: 5 moves, 360 s, 3 m from the start, forward steps 0.30–0.60 m at 1.0 m/s, turns 20–30° at 2.0 rad/s. The Go2's own obstacle avoidance stays on.
 
+## 3b. One-click autonomous run (for demos)
+
+Instead of section 3, start with `--autonomous` and your target and name:
+
+```bash
+GO2_SUPERVISED_LIVE=1 "$GO2_WORKSPACE/envs/core/bin/python" app.py supervised --live-exclusive --autonomous --target dishwasher --operator yourname --move-budget 5 --episode-seconds 360 --area-radius-m 3 --alignment-deg 15
+```
+
+Open `http://127.0.0.1:8766/` and press **Start autonomous navigation**. Nothing else is asked: launching with `--autonomous` is your statement that the area is inspected and you can intervene, and the system enrolls the model's own mark as the target whenever it would have asked you to identify it. Every automatic decision is logged in the run. The robot can therefore head for a wrong object if the model marks one; **STOP EPISODE** and the remote still stop it at any time, and all LiDAR, area, move and time limits still apply.
+
 ## 4. Finish
 
 Type `quit` and Enter in the Terminal, or press Ctrl-C. The record is in `$GO2_WORKSPACE/runs/five_move/trial-*/` (private, never committed).

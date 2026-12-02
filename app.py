@@ -119,6 +119,10 @@ def supervised_operator(argv):
     from go2_perception.vln.supervised_launch import add_episode_limits, valid_episode_limits
 
     add_episode_limits(parser)
+    parser.add_argument("--autonomous", action="store_true",
+                        help="one press starts the episode; the model's own mark is enrolled without operator review")
+    parser.add_argument("--target", default="", help="prefilled object description, e.g. dishwasher")
+    parser.add_argument("--operator", default="", help="prefilled operator name recorded with the run")
     options = parser.parse_args(argv)
     if not valid_episode_limits(options):
         parser.error("limits: 1–5 moves, 5–360 seconds, 1.2–3 m area radius, 8–18 degrees alignment")
@@ -127,7 +131,9 @@ def supervised_operator(argv):
     fields = ("move_budget", "episode_seconds", "area_radius_m", "alignment_deg")
     limits = [item for key in fields for item in ("--" + key.replace("_", "-"), str(getattr(options, key)))]
     print("Requested five-move limits", " ".join(limits), flush=True)
-    os.execl("/bin/bash", "bash", str(launcher), "five-move", action, *limits)
+    extra = (["--autonomous"] if options.autonomous else []) + [
+        item for key in ("target", "operator") if getattr(options, key) for item in ("--" + key, getattr(options, key))]
+    os.execl("/bin/bash", "bash", str(launcher), "five-move", action, *limits, *extra)
 
 
 def main(argv=None):

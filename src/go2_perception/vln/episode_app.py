@@ -18,6 +18,11 @@ from .supervised import Hold, digest
 from .bound_proposal import BoundProposalUI
 
 
+# Box sizes (half width, half height; image fractions) tried around the model's mark when
+# autonomous mode enrolls the target itself; the first with enough features is used.
+AUTO_ROI_HALF_SIZES = ((0.06, 0.12), (0.10, 0.18), (0.15, 0.25))
+
+
 class EpisodeUI(BoundProposalUI):
     """Share archived image and proposal validation with the one-action application."""
 
@@ -66,6 +71,13 @@ class EpisodeUI(BoundProposalUI):
     def authorize(self, p, queued):
         if self.grant or self.abort.is_set() or self.episode["state"] != "IDLE":
             raise Hold("episode_already_armed_or_closed")
+        if self.settings.get("autonomous"):
+            # Launching with --autonomous is the operator's area and supervision attestation.
+            p = dict(p, area_inspected=True, exclusive_and_intervention_confirmed=True,
+                     target=str(p.get("target") or "").strip() or self.settings.get("default_target", ""),
+                     operator=str(p.get("operator") or "").strip() or self.settings.get("default_operator", ""))
+            self.app.store.event("episode_autonomous_authorization", queued, target=p["target"],
+                                 operator=p["operator"], attested_by="launch_option_autonomous")
         if p.get("area_inspected") is not True or p.get("exclusive_and_intervention_confirmed") is not True:
             raise Hold("area_and_independent_supervision_must_be_confirmed")
         spec = target_spec(p["target"])
@@ -193,6 +205,33 @@ class EpisodeUI(BoundProposalUI):
         self.waiting = True
         self.send("episode_identified", **binding)
 
+    def auto_identify(self, now):
+        """Autonomous mode: enroll the region around the model's own mark, else seek another view."""
+        last = self.episode.get("last_observation") or {}
+        binding = dict(operator=self.grant["operator"], prediction_id=last.get("prediction_id"),
+                       image_sha256=last.get("image_sha256"))
+        pred = self.app.predictions.get(last.get("prediction_id")) or {}
+        point = pred.get("target_fraction")
+        reasons = []
+        if point is not None:
+            x, y = point
+            for half_w, half_h in AUTO_ROI_HALF_SIZES:
+                roi = [max(0.0, x - half_w), max(0.0, y - half_h), min(1.0, x + half_w), min(1.0, y + half_h)]
+                try:
+                    self.review_image(dict(binding, action="identify", roi=roi))
+                except (KeyError, TypeError, ValueError, OSError) as exc:
+                    reasons.append(str(exc))
+                    continue
+                self.app.store.event("episode_autonomous_identification", now, **binding, decision="identify", roi=roi)
+                return
+        try:
+            self.review_image(dict(binding, action="uncertain"))
+            self.app.store.event("episode_autonomous_identification", now, **binding, decision="uncertain",
+                                 reasons=reasons or ["no_model_mark"])
+        except (KeyError, TypeError, ValueError, OSError) as exc:
+            self.last_error = str(exc)
+            self.app.store.event("episode_ui_refusal", now, reason=str(exc))
+
     def submit_prediction(self, pred):
         self.processed_sequence = pred["request_sequence"]
         if pred["rejection_reason_at_receipt"]:
@@ -301,6 +340,8 @@ class EpisodeUI(BoundProposalUI):
             except (KeyError, TypeError, ValueError, OSError) as exc:
                 self.last_error = str(exc)
                 self.app.store.event("episode_ui_refusal", now, reason=str(exc))
+        if self.settings.get("autonomous") and not self.waiting and self.episode["state"] == "IDENTIFYING":
+            self.auto_identify(now)
         if self.waiting or self.abort.is_set() or self.episode["state"] != "OBSERVING":
             return
         pred = self.app._current_prediction(now)
@@ -372,6 +413,9 @@ class EpisodeApp(InteractiveApp):
                 settings={
                     k: n.settings[k] for k in ("max_moves", "seconds", "alignment_deg", "area_radius_m")
                 },
+                autonomous=bool(n.settings.get("autonomous")),
+                default_target=n.settings.get("default_target", ""),
+                default_operator=n.settings.get("default_operator", ""),
                 ui_error=n.last_error,
             ),
             robot_commands_sent=n.command_sends if n.live else 0,

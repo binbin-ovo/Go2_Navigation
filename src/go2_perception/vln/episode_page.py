@@ -53,7 +53,11 @@ function episodePanel(){
   const e=S.navigation;if(!e)return;$("banner").textContent=S.banner;const cfg=e.settings,last=e.last_observation, terminal=e.state==="TERMINAL";
   $("ebounds").textContent="One authorization · "+cfg.max_moves+" moves · "+cfg.seconds+" s · inspected radius "+cfg.area_radius_m+" m · approach band ±"+cfg.alignment_deg+"°";
   $("earm").disabled=e.state!=="IDLE";$("estatus").textContent=[e.target,e.mode,e.moves+"/"+e.max_moves,e.state,e.outcome,e.reason,e.ui_error].filter(Boolean).join(" · ");
-  $("eidentify").hidden=e.state!=="IDENTIFYING";
+  $("eidentify").hidden=e.state!=="IDENTIFYING"||e.autonomous;
+  if(e.autonomous){for(const id of ["earea","esource"]){$(id).checked=true;$(id).parentElement.hidden=true}
+    if(!$("eoperator").value)$("eoperator").value=e.default_operator||"";
+    if(!$("eobject").value)$("eobject").value=e.default_target||"";
+    $("earm").textContent="Start autonomous navigation"}
   if(terminal&&last&&(!episodeImage||episodeImage.prediction_id!==last.prediction_id)){
     const id=last.prediction_id;
     if(window.episodeEndImage!==id){window.episodeEndImage=id;const im=new Image();im.onload=()=>{

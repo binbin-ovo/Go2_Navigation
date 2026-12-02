@@ -238,3 +238,48 @@ def test_offline_trace_refuses_mismatched_dispatch_or_review(tmp_path, change):
     put(tmp_path / "events.jsonl", review, True)
     with pytest.raises(ValueError, match="dispatch identity|review bound"):
         episode_decisions(tmp_path)
+
+
+def test_autonomous_authorization_uses_the_launch_attestation():
+    events = []
+    ui = SimpleNamespace(
+        grant=None, abort=SimpleNamespace(is_set=lambda: False), episode={"state": "IDLE"},
+        settings={"autonomous": True, "default_target": "dishwasher", "default_operator": "yushan"},
+        app=SimpleNamespace(store=SimpleNamespace(event=lambda kind, t, **f: events.append((kind, f))),
+                            tap=SimpleNamespace(frame=lambda _: None, latest_id=None), monotonic=lambda: 0.0),
+        executor=SimpleNamespace(latest_guards=None),
+    )
+    # No checkboxes, target or name on the page: authorization proceeds to the live camera/guard check.
+    with pytest.raises(Hold, match="current_camera_guard_and_fresh_authorization_required"):
+        EpisodeUI.authorize(ui, {"action": "authorize"}, 0.0)
+    assert events == [("episode_autonomous_authorization",
+                       {"target": "dishwasher", "operator": "yushan", "attested_by": "launch_option_autonomous"})]
+    ui.settings = {}
+    with pytest.raises(Hold, match="area_and_independent_supervision_must_be_confirmed"):
+        EpisodeUI.authorize(ui, {"action": "authorize", "target": "dishwasher", "operator": "yushan"}, 0.0)
+
+
+@pytest.mark.parametrize("point", [[0.5, 0.5], None])
+def test_autonomous_identification_enrolls_the_model_mark_or_seeks_a_view(point):
+    calls, events = [], []
+
+    def review(payload):
+        calls.append(payload)
+        if payload["action"] == "identify" and len(calls) == 1:
+            raise Hold("reference_has_too_few_distinctive_features")
+
+    ui = SimpleNamespace(
+        grant={"operator": "yushan"},
+        episode={"state": "IDENTIFYING", "last_observation": {"prediction_id": "p", "image_sha256": "h"}},
+        app=SimpleNamespace(predictions={"p": {"target_fraction": point}},
+                            store=SimpleNamespace(event=lambda kind, t, **f: events.append((kind, f)))),
+        review_image=review, last_error=None,
+    )
+    EpisodeUI.auto_identify(ui, 1.0)
+    if point is None:
+        assert [c["action"] for c in calls] == ["uncertain"]
+        assert events[-1][1]["decision"] == "uncertain"
+        return
+    assert [c["action"] for c in calls] == ["identify", "identify"]  # the larger box after too few features
+    assert calls[1]["roi"] == pytest.approx([0.4, 0.32, 0.6, 0.68])
+    assert events[-1][0] == "episode_autonomous_identification" and events[-1][1]["decision"] == "identify"

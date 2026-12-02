@@ -48,6 +48,10 @@ def main(argv=None, *, website=None):
     p.add_argument("--target-reference", type=Path, help="Optional private photograph of the requested instance")
     p.add_argument("--reference-target", help="Object name in the reference")
     p.add_argument("--reference-roi", type=float, nargs=4, metavar=("X0","Y0","X1","Y1"))
+    p.add_argument("--autonomous", action="store_true",
+                   help="Start on one press; enroll the model's own mark instead of asking the operator")
+    p.add_argument("--target", default="", help="Prefilled object description")
+    p.add_argument("--operator", default="", help="Prefilled operator name")
     p.add_argument("--capability", type=Path)
     p.add_argument("--control-root", type=Path)
     p.add_argument("--execute-live", action="store_true")
@@ -127,7 +131,9 @@ def main(argv=None, *, website=None):
                 from go2_perception.vln.episode_app import EpisodeApp
                 settings = dict(max_moves=a.move_budget, seconds=a.episode_seconds, area_radius_m=a.area_radius_m,
                                 alignment_deg=a.alignment_deg, reference_path=a.target_reference,
-                                reference_roi=a.reference_roi, reference_target=a.reference_target)
+                                reference_roi=a.reference_roi, reference_target=a.reference_target,
+                                autonomous=a.autonomous, default_target=a.target.strip(),
+                                default_operator=(a.operator or os.environ.get("USER", "")).strip())
                 return EpisodeApp(capability=capability, executor=executor, live=live, nonce=nonce,
                                   settings=settings, scene=scene, **kwargs)
             return SupervisedApp(capability=capability, executor=executor, live=live, nonce=nonce, **kwargs)
