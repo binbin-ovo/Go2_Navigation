@@ -460,7 +460,12 @@ class EpisodeExecutor(Executor):
             return self.finish("OPERATOR_ABORT", result["reason"])
         if "episode_action_deadline" in result["reason"] or self.clock() >= g["deadline"]:
             return self.finish("EPISODE_DEADLINE", "episode_or_action_deadline")
-        if m.get("termination") not in ("feedback_trigger", "synthetic_feedback_trigger", "blocked_stall"):
+        guard_stop = (m.get("stop_verified") and result["status"] == "ended"
+                      and result["reason"].startswith("required_geometry_unavailable_or_insufficient"))
+        # A guard that stops a move and verifies the stop ends that move, not the episode: the next
+        # decision re-checks every guard on fresh data (2026-12-04 0KZGrH: a momentary forward-geometry
+        # dropout at 0.38 m ended an approach 1.5 m along, with 0.96 m clear once still).
+        if not guard_stop and m.get("termination") not in ("feedback_trigger", "synthetic_feedback_trigger", "blocked_stall"):
             outcome = (
                 "BLOCKED_OR_NO_USEFUL_ACTION"
                 if any(term in result["reason"] for term in ("clearance", "inspected_area", "obstructed"))

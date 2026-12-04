@@ -949,3 +949,20 @@ def test_emergency_stop_on_the_remote_is_reported_plainly():
     ex.observe(observation(ex, 1))
     assert ex.outcome == "SENSOR_OR_CONTROL_FAILURE"
     assert ex.reason.startswith("robot_emergency_stop_engaged")
+
+
+def test_a_verified_guard_stop_ends_the_move_not_the_episode():
+    # 2026-12-04 0KZGrH: a momentary forward-geometry dropout stopped move 2 safely and ended the episode.
+    ex, _ = episode()
+    real = ex._fake_motion
+
+    def guard_stopped(action, result, **kwargs):
+        out = real(action, result, **kwargs)
+        reason = "required_geometry_unavailable_or_insufficient"
+        out.update(status="ended", reason=reason)
+        out["motion_measurement"] = dict(out["motion_measurement"], termination=reason, interrupted_or_blocked=True)
+        return out
+
+    ex._fake_motion = guard_stopped
+    ex.observe(observation(ex, 1))
+    assert ex.state != "TERMINAL" and ex.outcome is None and len(ex.attempts) == 1
