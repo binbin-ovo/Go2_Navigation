@@ -68,6 +68,10 @@ CAMERA = {
     "basis": ("evidence/hw_readiness/capture_latency_20261202_124832.json sha256 "
               "3fc07bf41cac31807e7ff20464a51c86b20a5aa53089f829e2e24306638d40b7"),  # private, git-ignored
 }
+# Conservative bound for a boot that has no measurement of its own: the largest of the seven bounds
+# measured on earlier boots (0.128-0.184 s) plus about a third. A measured bound for this boot wins.
+UNMEASURED_BOOT_BOUND_S = 0.25
+UNMEASURED_BOOT_BASIS = "conservative_default_for_unmeasured_boot: max measured 0.184 s over 7 boots, plus margin"
 # Boot offsets of earlier bounds; never reused (hardware/update_camera_bound.py appends here).
 EARLIER_BOOT_OFFSETS_S = (-1766552958.008, -1766613707.168, -1766856813.961, -1766897811.159, -1766947283.136, -1766903986.310)
 
@@ -355,8 +359,12 @@ def capture_bound(camera_meta, boot_offset, config=CAMERA):
         return None, None
     if f"configured camera latency {config['latency_config_s']:.3f} s" not in camera_meta["monotonic_mapping"]:
         return None, None
-    if boot_offset is None or abs(boot_offset - config["boot_offset_s"]) > config["boot_tolerance_s"]:
+    if boot_offset is None:
         return None, None
+    if abs(boot_offset - config["boot_offset_s"]) > config["boot_tolerance_s"]:
+        # A boot without its own screen-flash measurement uses a conservative default above every
+        # bound measured so far (operator request 2026-12-04: no calibration step before a demo).
+        return UNMEASURED_BOOT_BOUND_S, UNMEASURED_BOOT_BASIS
     return float(config["bound_s"]), config["basis"]
 
 

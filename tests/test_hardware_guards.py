@@ -97,7 +97,7 @@ def test_capture_bound_requires_evidence_mapping_and_boot():
     assert g.capture_bound(meta, 50.0) == (None, None)  # no evidence configured
     cfg = dict(g.CAMERA, bound_s=0.1, boot_offset_s=50.0, basis="evidence")
     assert g.capture_bound(meta, 52.0, cfg) == (0.1, "evidence")
-    assert g.capture_bound(meta, 70.0, cfg) == (None, None)  # other boot
+    assert g.capture_bound(meta, 70.0, cfg) == (g.UNMEASURED_BOOT_BOUND_S, g.UNMEASURED_BOOT_BASIS)  # other boot
     other = dict(meta, monotonic_mapping="configured camera latency 0.060 s")
     assert g.capture_bound(other, 50.0, cfg) == (None, None)
     assert g.capture_bound(None, 50.0, cfg) == (None, None)

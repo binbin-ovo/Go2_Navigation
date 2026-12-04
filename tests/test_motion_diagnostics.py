@@ -254,8 +254,9 @@ def test_camera_bound_is_scoped_to_the_measured_boot():
     assert g.capture_bound(meta, g.CAMERA["boot_offset_s"]) == (g.CAMERA["bound_s"], g.CAMERA["basis"])
     assert 0 < g.CAMERA["bound_s"] < 0.5 and g.CAMERA["basis"].startswith("evidence/hw_readiness/")
     assert g.EARLIER_BOOT_OFFSETS_S and g.CAMERA["boot_offset_s"] not in g.EARLIER_BOOT_OFFSETS_S
-    for older_boot in g.EARLIER_BOOT_OFFSETS_S:
-        assert g.capture_bound(meta, older_boot) == (None, None)
+    for older_boot in g.EARLIER_BOOT_OFFSETS_S:  # never the old measured value: the conservative default
+        assert g.capture_bound(meta, older_boot) == (g.UNMEASURED_BOOT_BOUND_S, g.UNMEASURED_BOOT_BASIS)
+    assert g.UNMEASURED_BOOT_BOUND_S >= 0.184 + 0.05 and g.capture_bound(meta, None) == (None, None)
 
 
 def test_update_camera_bound_pins_a_new_boot_and_archives_the_old(tmp_path, monkeypatch):
