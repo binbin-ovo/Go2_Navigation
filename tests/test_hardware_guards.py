@@ -94,7 +94,7 @@ def test_odom_epoch_changes_on_reboot_and_backwards_stamp():
 def test_capture_bound_requires_evidence_mapping_and_boot():
     meta = {"clock_epoch": "host_receipt_wall:bridge=x:g0",
             "monotonic_mapping": "host_monotonic = ... - configured camera latency 0.048 s (sigma 0.016 s ...)"}
-    assert g.capture_bound(meta, 50.0) == (None, None)  # no evidence configured
+    assert g.capture_bound(meta, 50.0, dict(g.CAMERA, bound_s=None)) == (None, None)  # no evidence configured
     cfg = dict(g.CAMERA, bound_s=0.1, boot_offset_s=50.0, basis="evidence")
     assert g.capture_bound(meta, 52.0, cfg) == (0.1, "evidence")
     assert g.capture_bound(meta, 70.0, cfg) == (g.UNMEASURED_BOOT_BOUND_S, g.UNMEASURED_BOOT_BASIS)  # other boot
