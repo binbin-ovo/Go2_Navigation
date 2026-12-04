@@ -684,7 +684,8 @@ def test_post_release_stillness_allows_settling_but_not_renewed_motion(tmp_path,
         if "release" not in calls:
             return real() and "velocity" not in calls
         after.append(1)
-        moving = len(after) == 1 if pattern == "moving_then_still" else len(after) == 30
+        # Motion 2.75 s after release leaves less than 2.5 s of rest inside the 5 s window.
+        moving = len(after) == 1 if pattern == "moving_then_still" else len(after) == 55
         return real() and not moving
 
     motion.monitor.is_still = is_still

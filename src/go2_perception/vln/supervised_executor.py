@@ -469,27 +469,33 @@ class HardwareMotion:
                                                          any(code != 0 for code in result["stop_send_statuses"])):
             result["status"] = "failed"
             result["reason"] += "; stop_local_sends_failed_or_unknown"
-        # Audited evidence includes movement after release. Observe independently for
-        # 3 s; any stale sample, or movement after the robot first comes to rest, makes the
-        # post-release result false. It must then stay still for at least 2.5 s to the end
-        # (2026-11-23 Sm23TA: one moving sample right at release, 56 still after it).
+        # Audited evidence includes movement after release. Observe independently for at
+        # least 3 s and at most 5 s; any stale sample makes the post-release result false.
+        # The robot must end still for at least 2.5 s without interruption. Movement before
+        # that restarts the rest (2026-11-23 Sm23TA: one moving sample right at release;
+        # 2026-12-04 vHi6XU: the robot's own 0.6 s posture correction 0.5 s after release).
         if result["started_monotonic_s"] is not None:
-            settled, rest_since = True, None
-            end = self.clock() + 3.
-            while self.clock() < end:
+            fresh_all, rest_since = True, None
+            start = self.clock()
+            while True:
                 now = self.clock()
+                if now - start >= 3. and rest_since is not None and now - rest_since >= 2.5:
+                    break
+                if now - start >= 5.:
+                    break
                 age = self.monitor.state_age()
                 still = self.monitor.is_still()
                 result["events"].append(finite_json({"event": "post_release_sample", "monotonic_s": now,
                                                     "state_age_s": age, "still": still,
                                                     "robot_state": self.monitor.snapshot()}))
-                fresh = age is not None and 0 <= age <= lim["state_age_s"]
-                if still is True and rest_since is None:
-                    rest_since = now
-                settled &= fresh and (still is True or rest_since is None)
+                fresh_all &= age is not None and 0 <= age <= lim["state_age_s"]
+                if still is True:
+                    rest_since = now if rest_since is None else rest_since
+                else:
+                    rest_since = None
                 self.sleep(.05)
             result["post_release_stationary"] = bool(
-                settled and rest_since is not None and self.clock() - rest_since >= 2.5)
+                fresh_all and rest_since is not None and self.clock() - rest_since >= 2.5)
             try:
                 enabled = self.route.avoidance_enabled()
                 result["events"].append({"avoidance_enabled_after": enabled})

@@ -1636,3 +1636,5 @@ Run 9eZ1cF (autonomous, ~3 m start) walked 1.8 m in 5 moves and ended on the mod
 Run qkHiEk (same day) ended SENSOR_OR_CONTROL_FAILURE after one 0.58 m step: the robot stopped and stood still, but `release_api_control` returned 3104 (RPC client timeout), so the release and post-release stillness were unverified and the lock was kept. The executor now retries the release up to twice on 3104.
 
 Run X5q1da walked 1.75 m in 3 steps and ended on a native STOP 0.69 m from the dishwasher: heading tracking had used its 2 consecutive views, so the final view was unverified and the LiDAR override did not apply. Heading tracking now allows 4 consecutive views (executor `TRACK_MAX` and policy check), still within 6 degrees and 0.8 m per view.
+
+Evaluation run vHi6XU (dishwasher 1) ended SENSOR_OR_CONTROL_FAILURE after its first right turn: 0.5 s after release the Go2 made its own 0.6 s posture correction (yaw rate up to 0.18 rad/s), leaving 1.7 s of rest in the 3 s window. Post-release stillness now observes 3-5 s and requires the last 2.5 s uninterrupted still; motion before that restarts the rest.
