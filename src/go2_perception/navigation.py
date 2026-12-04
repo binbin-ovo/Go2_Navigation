@@ -151,6 +151,8 @@ def select_action(grant, cap, proposal, evidence, views, attempts, was_aligned, 
         band = math.radians(grant["alignment_deg"])
         aligned = abs(bearing) <= band + (math.radians(3) if was_aligned else 0.0)
         selection.update(bearing_rad=bearing, aligned=aligned)
+        if aligned and FINAL_MIN_CLEAR_M <= geo.get("forward_clear_m", 0.0) < FINAL_MAX_CLEAR_M:
+            return checked(final_step(cap), "approach_policy", "final_approach_step")
         if aligned:
             try:
                 native = prefix_action(
@@ -416,6 +418,22 @@ def image_bearing(point, camera, mapping):
 OVERSHOOT_MARGIN_M = 0.30
 
 
+# One short last step toward a verified target that is centred and close: requested 0.15 m, the
+# robot travels about 0.27-0.32 m (forward overshoot 0.11-0.17 m, 2026-12-04 runs). Its reserve
+# covers the largest overshoot seen plus 3 cm, so it ends with the head about 0.2-0.35 m from the
+# target instead of 0.5-0.65 m (operator request, 2026-12-04).
+FINAL_STEP_M = 0.15
+FINAL_RESERVE_M = 0.20
+FINAL_MIN_CLEAR_M = FINAL_STEP_M + FINAL_RESERVE_M + 0.05  # 0.40 m
+FINAL_MAX_CLEAR_M = MIN_FORWARD + RESPONSE["forward"][1]  # 0.55 m: a regular step still fits above
+
+
+def final_step(cap):
+    action = primitive(cap, "forward", FINAL_STEP_M, "final_approach", minimum=FINAL_STEP_M)
+    action["segment"].update(clearance_reserve=FINAL_RESERVE_M, required_clearance=FINAL_STEP_M + FINAL_RESERVE_M)
+    return action
+
+
 def approach_step(cap, geo):
     """Forward step toward a verified, aligned target: up to FORWARD_CAP, bounded by clear corridor."""
     reserve = RESPONSE["forward"][1]
@@ -424,7 +442,7 @@ def approach_step(cap, geo):
     return max(MIN_FORWARD, step)
 
 
-def primitive(cap, direction, magnitude, basis):
+def primitive(cap, direction, magnitude, basis, *, minimum=None):
     forward = direction == "forward"
     unit = "m" if forward else "rad"
     maximum = min(
@@ -432,7 +450,7 @@ def primitive(cap, direction, magnitude, basis):
         cap["limits"]["forward_m" if forward else "turn_rad"],
     )
     bounded_number(
-        magnitude, MIN_FORWARD if forward else MIN_TURN, maximum, "episode_magnitude"
+        magnitude, minimum or (MIN_FORWARD if forward else MIN_TURN), maximum, "episode_magnitude"
     )
     lead, reserve, tolerance, noise = RESPONSE[direction]
     return {

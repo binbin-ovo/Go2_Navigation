@@ -3,7 +3,7 @@
 from copy import deepcopy
 import math
 
-from go2_perception.navigation import (MAX_EPISODE_SECONDS, MAX_MOVES, area_check, bounded_number, image_bearing, select_action,
+from go2_perception.navigation import (FINAL_MIN_CLEAR_M, MAX_EPISODE_SECONDS, MAX_MOVES, area_check, bounded_number, image_bearing, select_action,
                                        supported_ground)
 from .motion_profile import INSPECTED, PROFILE, Hold, wrap
 from .supervised import (
@@ -23,9 +23,9 @@ SCHEMA = "go2-five-move-episode-v1"
 TRACK_HEADING_RAD = math.radians(6)
 TRACK_TRANSLATION_M = 0.8
 TRACK_MAX = 4  # a plain appliance front gives no features for several close views (2026-12-04 X5q1da)
-# Clear corridor below which no approach step fits: the 0.30 m minimum step plus the 0.25 m
-# stopping reserve. 0.60 m stopped the robot about 0.7 m from the target (2026-12-04 XMR9C4).
-ARRIVAL_CLEARANCE_M = 0.55
+# Clear corridor below which no approach step fits, not even the short final step
+# (navigation.FINAL_MIN_CLEAR_M). 0.60 m stopped the robot about 0.7 m from the target (2026-12-04 XMR9C4).
+ARRIVAL_CLEARANCE_M = FINAL_MIN_CLEAR_M
 EMERGENCY_STOP_CODE = 1002  # robot error_code while the remote's emergency stop is latched
 TERMINAL = {
     "GOAL_CONFIRMED",
