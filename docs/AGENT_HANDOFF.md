@@ -1631,10 +1631,12 @@ remain out of scope.
 
 ### 2026-12-04: model STOP needs LiDAR confirmation; up to 10 moves
 
-Run 9eZ1cF (autonomous, ~3 m start) walked 1.8 m in 5 moves and ended on the model's native STOP visibly short of the dishwasher: the fisheye makes a near target look reached. A native STOP is now accepted only when the target is not grounded, geometry is unavailable, or LiDAR measures less than `ARRIVAL_CLEARANCE_M` (0.60 m) clear ahead; otherwise a `native_stop_overridden` event is logged and approach continues. The move budget cap is now `MAX_MOVES = 10` (CLI, grant check, dispatch, schema). The synthetic launcher's fake guards place an invented target 0.78 m ahead so the mock episode's final STOP is confirmed.
+Run 9eZ1cF (autonomous, ~3 m start) walked 1.8 m in 5 moves and ended on the model's native STOP visibly short of the dishwasher: the fisheye makes a near target look reached. A native STOP is now accepted only when the target is not grounded, geometry is unavailable, or LiDAR measures less than `ARRIVAL_CLEARANCE_M` (0.60 m) clear ahead; otherwise a `native_stop_overridden` event is logged and approach continues. The move budget cap is now `MAX_MOVES = 10` (CLI, grant check, dispatch, schema). The synthetic launcher's fake guards place an invented target 0.74 m ahead so the mock episode's final STOP is confirmed.
 
 Run qkHiEk (same day) ended SENSOR_OR_CONTROL_FAILURE after one 0.58 m step: the robot stopped and stood still, but `release_api_control` returned 3104 (RPC client timeout), so the release and post-release stillness were unverified and the lock was kept. The executor now retries the release up to twice on 3104.
 
 Run X5q1da walked 1.75 m in 3 steps and ended on a native STOP 0.69 m from the dishwasher: heading tracking had used its 2 consecutive views, so the final view was unverified and the LiDAR override did not apply. Heading tracking now allows 4 consecutive views (executor `TRACK_MAX` and policy check), still within 6 degrees and 0.8 m per view.
 
 Evaluation run vHi6XU (dishwasher 1) ended SENSOR_OR_CONTROL_FAILURE after its first right turn: 0.5 s after release the Go2 made its own 0.6 s posture correction (yaw rate up to 0.18 rad/s), leaving 1.7 s of rest in the 3 s window. Post-release stillness now observes 3-5 s and requires the last 2.5 s uninterrupted still; motion before that restarts the rest.
+
+Evaluation dishwasher runs 1-2 (EjHZfq, XMR9C4) stopped with 0.43/0.59 m forward clearance, i.e. the head 0.53/0.69 m from the dishwasher (forward_clear_m excludes the 0.40 m head and 0.10 m margin); the operator rated both partial. ARRIVAL_CLEARANCE_M is now 0.55 m, the smallest corridor that still fits the 0.30 m minimum step plus the 0.25 m reserve, so one more step is taken whenever it fits.

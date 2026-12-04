@@ -23,8 +23,9 @@ SCHEMA = "go2-five-move-episode-v1"
 TRACK_HEADING_RAD = math.radians(6)
 TRACK_TRANSLATION_M = 0.8
 TRACK_MAX = 4  # a plain appliance front gives no features for several close views (2026-12-04 X5q1da)
-# Clear corridor below which no approach step fits (0.30 m step + 0.25 m reserve + 0.05 m).
-ARRIVAL_CLEARANCE_M = 0.60
+# Clear corridor below which no approach step fits: the 0.30 m minimum step plus the 0.25 m
+# stopping reserve. 0.60 m stopped the robot about 0.7 m from the target (2026-12-04 XMR9C4).
+ARRIVAL_CLEARANCE_M = 0.55
 EMERGENCY_STOP_CODE = 1002  # robot error_code while the remote's emergency stop is latched
 TERMINAL = {
     "GOAL_CONFIRMED",
