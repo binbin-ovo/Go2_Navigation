@@ -1655,3 +1655,7 @@ Dishwasher run M4zt7f: model STOP overridden at 0.76 m clear, but the stopped mo
 Dishwasher run SpImix ended blocked after one step: the model's path was a 0.26 rad in-place right turn toward the verified target already 10 deg right (inside the band), so no forward step was supported. An in-place native turn toward an aligned verified target now also gets a regular approach step.
 
 Dishwasher run NbokbR: an alignment turn was refused before it started because the still robot's turn disc flickered 3-4 obstacle returns (nearest real obstacle 1.34 m). The pre-turn check now allows TURN_STILL_NOISE_RETURNS = 5.
+
+### 2026-12-04: dishwasher evaluation finished; next is MuJoCo
+
+Ten counted autonomous dishwasher runs: 6 success, 4 fail (60%); see `docs/DISHWASHER_EVALUATION_20261204.md`. The prompt for the MuJoCo bench is `docs/CODEX_MUJOCO_PROMPT.md`. Raw camera frames and model requests of 42 pre-evaluation runs were deleted on operator request to free disk; their logs and summaries remain, and the evaluation runs are intact.
