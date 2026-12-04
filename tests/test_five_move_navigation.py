@@ -341,7 +341,7 @@ def test_real_per_action_code_with_fake_route_and_interrupted_geometry(tmp_path)
             observed_turn_disc={"radius_m": 0.65, "floor_returns": 10, "obstacle_returns": 0},
         )
         if calls.count("velocity") >= 2:
-            snap["geometry"]["observed_turn_disc"]["obstacle_returns"] = 6  # above the mid-turn smear tolerance
+            snap["geometry"]["observed_turn_disc"]["obstacle_returns"] = 25  # above the mid-turn smear tolerance
         return snap
 
     motion.guards.snapshot = snapshot
@@ -367,7 +367,7 @@ def test_real_per_action_code_with_fake_route_and_interrupted_geometry(tmp_path)
     )
     result = next(e["result"] for e in events if e["type"] == "result")
     reject = next(e for e in result["events"] if e.get("event") == "guard_rejected")
-    assert reject["guards"]["geometry"]["observed_turn_disc"]["obstacle_returns"] == 6
+    assert reject["guards"]["geometry"]["observed_turn_disc"]["obstacle_returns"] == 25
     assert reject["nonzero_sends"] == 2 and result["post_release_stationary"]
     assert ex.outcome == "BLOCKED_OR_NO_USEFUL_ACTION" and not ex.retain_lock
 

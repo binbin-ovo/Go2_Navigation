@@ -194,9 +194,10 @@ def plan(proposal, cap):
 
 
 # While the robot spins, the 0.5 s accumulated scan smears and a few stray returns land inside the
-# turn disc (2026-12-04 WC0AIV: 3 returns 0.3 s into a right turn, nearest real obstacle 2.15 m).
-# The still robot must show none before the turn starts.
-TURN_SMEAR_RETURNS = 5
+# turn disc (2026-12-04 WC0AIV: 3 returns 0.3 s into a right turn, nearest real obstacle 2.15 m;
+# skId63: 7 of ~3000 disc returns, nearest real obstacle 1.0 m). A real obstacle inside the disc
+# gives far more. The still robot must show none before the turn starts.
+TURN_SMEAR_RETURNS = 20
 
 
 def pose_check(reference, current, limits):
