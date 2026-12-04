@@ -162,7 +162,11 @@ def select_action(grant, cap, proposal, evidence, views, attempts, was_aligned, 
                 native = None
             if native and native["type"] == "forward":
                 return checked(native, "native_prefix", "grounded_target_ahead")
-            if all(abs(v) < 0.01 for row in rows for v in row):
+            in_place = all(math.hypot(x, y) < 0.05 for x, y, _ in rows)
+            turning_toward = in_place and abs(rows[-1][2]) > 0.05 and rows[-1][2] * bearing > 0
+            if all(abs(v) < 0.01 for row in rows for v in row) or turning_toward:
+                # Also when the model only turns in place toward the verified target that is
+                # already inside the band (2026-12-04 SpImix: native right 0.26 rad, target 10 deg right).
                 # No native path: the model stopped, but LiDAR still shows room (the episode
                 # overrode the stop). Step straight toward the verified, centred target
                 # (2026-12-04 M4zt7f ended blocked 0.86 m from the dishwasher).
