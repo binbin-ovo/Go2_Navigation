@@ -162,6 +162,15 @@ def select_action(grant, cap, proposal, evidence, views, attempts, was_aligned, 
                 native = None
             if native and native["type"] == "forward":
                 return checked(native, "native_prefix", "grounded_target_ahead")
+            if all(abs(v) < 0.01 for row in rows for v in row):
+                # No native path: the model stopped, but LiDAR still shows room (the episode
+                # overrode the stop). Step straight toward the verified, centred target
+                # (2026-12-04 M4zt7f ended blocked 0.86 m from the dishwasher).
+                return checked(
+                    primitive(cap, "forward", approach_step(cap, geo), "short_observed_corridor"),
+                    "approach_policy",
+                    "verified_target_ahead_after_model_stop",
+                )
             if inspected is not None:
                 if straight_corridor_prefix(rows, cap["mapping"], band):
                     return checked(
