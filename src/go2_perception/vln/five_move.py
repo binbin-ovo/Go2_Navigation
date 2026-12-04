@@ -78,6 +78,7 @@ class EpisodeExecutor(Executor):
         self.inspected = []  # At most 64 accepted decisions per episode.
         self.target_heading = None  # odometry yaw of the last verified instance
         self.target_xy, self.tracked = None, 0
+        self.was_grounded = False  # the previous accepted view showed the verified target
         self.attempts, self.views, self.predictions, self.observations = [], [], set(), set()
         self.found, self.aligned = False, False
         self.after = 0.0
@@ -319,6 +320,7 @@ class EpisodeExecutor(Executor):
             raise
         evidence = self.track(p, evidence)
         grounded = supported_ground(self.grant, p, evidence)
+        was_grounded, self.was_grounded = self.was_grounded, grounded
         self.inspected.append(dict(ident["pose"]))
         self.found |= grounded
         if not grounded:
@@ -347,6 +349,12 @@ class EpisodeExecutor(Executor):
             self.target_xy = (ident["pose"]["x_m"], ident["pose"]["y_m"])
             self.tracked = self.tracked + 1 if evidence["method"] == "tracked_instance_heading" else 0
         self.emit({"type": "episode_observation", "nonce": self.nonce, "proposal": p, "evidence": evidence})
+        geo = ident["geometry"]
+        if (not grounded and was_grounded and self.attempts and self.attempts[-1]["direction"] == "forward"
+                and geo.get("available") and geo.get("forward_clear_m", math.inf) < ARRIVAL_CLEARANCE_M):
+            # The target filled the view after a step toward it and the corridor is too short for
+            # another: the robot stands at it (2026-12-04 aplYl6 turned away searching instead).
+            return self.finish("MODEL_STOPPED_ARRIVAL_UNVERIFIED", "target_left_view_at_stopping_distance")
         if p["native_stop"]:
             if not (grounded and self.stop_premature(p)):
                 return self.finish("MODEL_STOPPED_ARRIVAL_UNVERIFIED", "native_stop")

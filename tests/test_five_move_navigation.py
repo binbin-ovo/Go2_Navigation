@@ -997,6 +997,6 @@ def test_final_approach_step_is_short_with_its_own_reserve():
     from go2_perception.navigation import FINAL_MIN_CLEAR_M, FINAL_MAX_CLEAR_M, final_step
     from go2_perception.vln.motion_profile import LIMITS
     action = final_step({"limits": dict(LIMITS)})
-    assert action["magnitude"] == 0.15 and action["segment"]["basis"] == "final_approach"
+    assert action["magnitude"] == 0.20 and action["segment"]["basis"] == "final_approach"
     assert action["segment"]["clearance_reserve"] == 0.20
     assert action["segment"]["required_clearance"] <= FINAL_MIN_CLEAR_M < FINAL_MAX_CLEAR_M

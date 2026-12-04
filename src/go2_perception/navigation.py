@@ -418,13 +418,13 @@ def image_bearing(point, camera, mapping):
 OVERSHOOT_MARGIN_M = 0.30
 
 
-# One short last step toward a verified target that is centred and close: requested 0.15 m, the
-# robot travels about 0.27-0.32 m (forward overshoot 0.11-0.17 m, 2026-12-04 runs). Its reserve
-# covers the largest overshoot seen plus 3 cm, so it ends with the head about 0.2-0.35 m from the
-# target instead of 0.5-0.65 m (operator request, 2026-12-04).
-FINAL_STEP_M = 0.15
+# One short last step toward a verified target that is centred and close (operator request,
+# 2026-12-04: head about 0.3 m from the target). Short steps barely accelerate: 0.15 m requested
+# travelled 0.11 m (aplYl6), 0.31 m travelled 0.43 m (EjHZfq); 0.20 m should travel about 0.2 m,
+# leaving the head about 0.3-0.45 m from the target. The reserve covers 0.2 m of overshoot.
+FINAL_STEP_M = 0.20
 FINAL_RESERVE_M = 0.20
-FINAL_MIN_CLEAR_M = FINAL_STEP_M + FINAL_RESERVE_M + 0.05  # 0.40 m
+FINAL_MIN_CLEAR_M = FINAL_STEP_M + FINAL_RESERVE_M  # 0.40 m
 FINAL_MAX_CLEAR_M = MIN_FORWARD + RESPONSE["forward"][1]  # 0.55 m: a regular step still fits above
 
 
