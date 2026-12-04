@@ -1,5 +1,9 @@
 # Current navigation application
 
+## December 4 — kitchen evaluation on `codex/mujoco-bench`
+
+The measured-intrinsics MuJoCo bench completes closed-loop LightNav episodes with the existing autonomous identification, five-move policy and clearance checks. Implementation `1ea6626` ran 80 randomized episodes and 650 native decisions. Ten runs reached the named object facing it within 0.50 m. The core suite passed 612 with 16 skips. The study records separate native stopping, geometric arrival and simulator guard outcomes. [Results and reproduction](MUJOCO_EVALUATION.md)
+
 ## Current development — November 19 physical-evidence integration
 
 `codex/physical-evidence-navigation` reproduces 23 raw outputs across six closed physical trials and compares ten saved decisions/conditions with the integrated baseline. The verified closer box passes the existing geometric match thresholds at full rectified resolution. Each of the four original forward SEARCH dispatches holds on its recorded obstructed turn disc. A clean-disc controller diagnostic selects a bounded 20° alignment turn for the 14° target. The website can replay the five-move scanner archives and display both storage limits. Physical adoption awaits a reviewed clean commit, a fresh capability and new hardware evidence. [Results, test counts and reproduction](NOV19_NAVIGATION_EVIDENCE.md)

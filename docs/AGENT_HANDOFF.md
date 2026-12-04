@@ -1,5 +1,11 @@
 # Go2 navigation handoff
 
+## December 4 — offline MuJoCo kitchen
+
+The isolated `codex/mujoco-bench` branch runs the real LightNav worker, autonomous visual enrollment, five-move executor and production numerical guards against a kinematic kitchen. The scored implementation is `1ea6626c1d12e5d2e66e889fbb3e7b3fb600f7c6` on base `680e42c`. Start with [MUJOCO_EVALUATION.md](MUJOCO_EVALUATION.md) for the commands and private archive layout. The closed run is `$GO2_WORKSPACE/runs/mujoco_bench/kitchen-angular-20261204/`.
+
+All 80 declared episodes and 650 native decisions were audited. Terminal geometric arrivals were 2/20 dishwasher, 0/20 fridge, 3/20 stove and 5/20 chair. Four arrivals ended on a native STOP. There were zero wrong-object arrivals. Eighteen failed search-viewpoint checks crossed the stationary disc threshold on injected returns. The ordinary core suite passed 612 with 16 skips. Both optional kitchen checks and the 12 pinned LightNav tests passed in their respective environments. These findings apply to the declared simulated kitchen and motion response. Physical deployments continue to use the hardware branch.
+
 ## Current handoff — physical-evidence policy adopted for hardware, November 20
 
 `code/navigation` runs `hardware/physical-evidence-integration`: Codex's `codex/physical-evidence-navigation` at `e068be19f539faa5bddaac72d71797721d6c7bd3` (a fast-forward of the integrated `d62d936`) plus this record. The guard provider (`hardware/supervised_guards.py`, sha256 `3c0e7c56…19bf`), the motion profile, executor dispatch checks, both bridges and the controller (`code/control` at `6d555d3`) are byte-identical to the November 19 hardware baseline. The boot-specific camera bound (0.140 s at offset −1766856813.961) was unchanged by the integration; on November 22 it was re-measured for a new boot (`b69cfeb`, 0.184 s, guard provider sha256 now `a6254e69…d357`). No robot movement was performed for this integration.

@@ -25,3 +25,6 @@ data/annotations/
 data/public/
 *.pth
 .venv-forecast/
+
+# Private simulated cameras, model decisions and study reports in checkout-local workspaces
+/runs/mujoco_bench/

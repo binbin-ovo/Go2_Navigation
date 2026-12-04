@@ -172,6 +172,12 @@ def test_real_kitchen_rays_camera_and_native_archive(tmp_path):
         for r in starts():
             room.place(r["pose"])
             assert not room.overlaps()
+        # Independent reachability control from a centered start, using only scene geometry.
+        for target, (front, cy, *_) in OBJECTS.items():
+            for x in np.arange(front - 2.5, front - 0.79, 0.025):
+                room.place([x, cy, 0])
+                assert not room.overlaps()
+            assert score(room.pose, target)["success"]
         room.place([-0.5, 0, 0])
         clock = SimClock(room)
         guards = SceneGuards(room, clock, 1, False)
@@ -224,3 +230,106 @@ def test_real_kitchen_rays_camera_and_native_archive(tmp_path):
         assert req.context["current_source"]["exposure_monotonic_s"] == clock()
         assert req.context["history"][-1]["rectification"]["source"]["stamp_host"]["t"] == clock()
         assert not any(m.startswith("unitree_sdk") for m in sys.modules)
+
+
+def test_archive_reaudit_rejects_replaced_native_view(tmp_path):
+    from evaluate_mujoco_kitchen import verify_archives
+    from go2_perception.vln.bounded_context import select_context
+
+    def save(path, data):
+        path.write_text(json.dumps(data))
+
+    case = starts(per_target=1)[0]
+    root = tmp_path / case["id"]
+    req = root / "decision-01"
+    (req / "native").mkdir(parents=True)
+    (tmp_path / "worker").mkdir()
+    save(tmp_path / "worker/model.json", {"checkpoint": "C", "upstream_code": "S"})
+    save(root / "model_session.json", {"worker": "worker"})
+    frame = req / "frame_0000.png"
+    native = req / "native/input_0000.png"
+    raw = root / "raw.png"
+    for path in (frame, native, raw):
+        path.write_bytes(b"archive check fixture")
+    h = file_sha256(native)
+    grid = [dict(observation_s=100.0, available_s=100.0, pose=case["pose"])]
+    plan = select_context(grid, 100.0)
+    src = dict(observation_s=100.0, raw_path=raw.name, raw_sha256=h)
+    ident = dict(clock_epoch="E1", decision_id="P001", episode_id=case["id"])
+    job = dict(
+        ident,
+        decision_time_s=100.0,
+        instruction="test",
+        frames=[dict(observation_s=100.0, available_s=100.0, path=str(frame), sha256=h)],
+    )
+    data = dict(
+        ident,
+        native_output="fixture",
+        waypoints=[[0, 0, 0]] * 10,
+        decoder_stop=True,
+        status="decoded",
+        native_selected_frame_indices=[0],
+    )
+    pred = dict(
+        backend="lightnav",
+        mock=False,
+        source_frame=src,
+        instruction="test",
+        native_output="fixture",
+        waypoints=data["waypoints"],
+        native_stop=True,
+        source_image=dict(path=str(native.relative_to(root)), file_sha256=h),
+    )
+    save(req / "job.json", job)
+    save(
+        req / "snapshot.json", dict(bounded_context=plan, history=[{"source": src}], current_source=src)
+    )
+    save(req / "native/result.json", data)
+    save(
+        root / "episode.json",
+        dict(
+            case=case,
+            evaluation=score(case["pose"], case["target"]),
+            final_pose=case["pose"],
+            camera_grid=grid,
+            grant={"instruction": "test"},
+            decisions=[dict(request=req.name, sim_s=100.0, prediction=pred)],
+        ),
+    )
+    spec = dict(
+        cases=[case],
+        checkpoint="C",
+        upstream="S",
+        implementation_sha256={},
+        calibration_sha256=file_sha256(CAL),
+    )
+    assert verify_archives(tmp_path, spec)["native_decisions"] == 1
+    native.write_bytes(b"replaced")
+    with pytest.raises(ValueError, match="archived image changed"):
+        verify_archives(tmp_path, spec)
+
+
+def test_evaluator_only_native_mark_hits_known_visible_meshes():
+    pytest.importorskip("mujoco", reason="ray attribution requires the optional MuJoCo environment")
+    from inspect_mujoco_grounding import hit, Kitchen
+
+    view = dict(
+        rectified=True,
+        size_wh=[1280, 720],
+        distortion_model="pinhole_radtan",
+        crop_xywh=[0, 0, 1280, 720],
+        padding_ltrb=[0] * 4,
+        K=[[800, 0, 639.5], [0, 800, 359.5], [0, 0, 1]],
+    )
+    with closing(Kitchen(CAL)) as room:
+        pose = [-0.5, 0, 0]
+        for point, label in (
+            ([0.5, 0.5], "dishwasher"),
+            ([0.27, 0.5], "fridge"),
+            ([0.72, 0.5], "stove"),
+            ([0.5, 0.95], "background"),
+        ):
+            assert hit(room, pose, view, point)["label"] == label
+        assert hit(room, pose, view, None) is None
+        with pytest.raises(ValueError, match="unsupported view"):
+            hit(room, pose, dict(view, crop_xywh=[2, 1, 640, 480]), [0.5, 0.5])
