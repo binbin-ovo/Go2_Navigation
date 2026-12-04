@@ -193,6 +193,12 @@ def plan(proposal, cap):
     raise Hold("near_zero_chunk_no_motion")
 
 
+# While the robot spins, the 0.5 s accumulated scan smears and a few stray returns land inside the
+# turn disc (2026-12-04 WC0AIV: 3 returns 0.3 s into a right turn, nearest real obstacle 2.15 m).
+# The still robot must show none before the turn starts.
+TURN_SMEAR_RETURNS = 5
+
+
 def pose_check(reference, current, limits):
     validate_record("pose", reference)
     validate_record("pose", current)
@@ -203,7 +209,7 @@ def pose_check(reference, current, limits):
         raise Hold("material_pose_change")
 
 
-def check_clearance(geo, pose, action, cap, *, progress=0., age=0.):
+def check_clearance(geo, pose, action, cap, *, progress=0., age=0., moving=False):
     if not geo["available"]:
         raise Hold("required_geometry_unavailable_or_insufficient", predicate="geometry_unavailable")
     if (geo["frame"], geo["robot_epoch"]) != (pose["frame"], pose["robot_epoch"]):
@@ -213,11 +219,13 @@ def check_clearance(geo, pose, action, cap, *, progress=0., age=0.):
         # The ordinary forward guard must still be usable. Observed returns can
         # veto the turn. The rear and cable require a separate per-preview inspection.
         disc = geo.get("observed_turn_disc", {})
+        allowed = TURN_SMEAR_RETURNS if moving else 0
+        returns = disc.get("obstacle_returns")
         if ("forward" not in geo["directions"] or geo["forward_clear_m"] < segment["translation_budget_m"] or
                 disc.get("radius_m", 0) < DISC_RADIUS_M or disc.get("floor_returns", 0) < 2 or
-                disc.get("obstacle_returns") != 0):
+                type(returns) is not int or not 0 <= returns <= allowed):
             raise Hold("observed_turn_disc_unavailable_or_obstructed", field="observed_turn_disc",
-                       required_radius_m=DISC_RADIUS_M, min_floor_returns=2, max_obstacle_returns=0,
+                       required_radius_m=DISC_RADIUS_M, min_floor_returns=2, max_obstacle_returns=allowed,
                        forward_clearance_required_m=segment["translation_budget_m"])
         if set(geo["directions"]) & {"left", "right"} and (
                 action["direction"] not in geo["directions"] or
@@ -258,7 +266,7 @@ def check_inspection(auth, action, cap, now, pose, *, moving=False):
         raise Hold("inspected_turn_drift_or_heading_bound_exceeded")
 
 
-def current_checks(identity, action, cap, now, *, capture=True, progress=0.):
+def current_checks(identity, action, cap, now, *, capture=True, progress=0., moving=False):
     lim = cap["limits"]
     if capture:
         bound = identity["uncertainty_bound_s"]
@@ -271,7 +279,7 @@ def current_checks(identity, action, cap, now, *, capture=True, progress=0.):
     validate_record("geometry", geo, contract_version(cap))
     age_check(pose["monotonic_s"], now, lim["state_age_s"], "robot_state")
     age_check(geo["monotonic_s"], now, lim["geometry_age_s"], "geometry")
-    check_clearance(geo, pose, action, cap, progress=progress, age=now-geo["monotonic_s"])
+    check_clearance(geo, pose, action, cap, progress=progress, age=now-geo["monotonic_s"], moving=moving)
 
 
 def revalidate(authorization, proposal, cap, *, now, wall_s, nonce, live, current=None):

@@ -309,7 +309,8 @@ class HardwareMotion:
                             raise Hold("forward_path_drift_exceeds_reviewed_corridor")
                     stage = "current_geometry_and_pose"
                     checked_at = outer.clock()
-                    current_checks(snap, action, outer.cap, checked_at, capture=False, progress=completed)
+                    current_checks(snap, action, outer.cap, checked_at, capture=False, progress=completed,
+                                   moving=True)
                     stage = "inspection"
                     if area_guard is not None:
                         stage = "episode_area"
