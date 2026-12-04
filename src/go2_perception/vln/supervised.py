@@ -196,8 +196,10 @@ def plan(proposal, cap):
 # While the robot spins, the 0.5 s accumulated scan smears and a few stray returns land inside the
 # turn disc (2026-12-04 WC0AIV: 3 returns 0.3 s into a right turn, nearest real obstacle 2.15 m;
 # skId63: 7 of ~3000 disc returns, nearest real obstacle 1.0 m). A real obstacle inside the disc
-# gives far more. The still robot must show none before the turn starts.
+# gives far more. A still robot flickers too (2026-12-04 NbokbR: 3-4 returns on and off, nearest
+# real obstacle 1.34 m), so a few are allowed before the turn starts as well.
 TURN_SMEAR_RETURNS = 20
+TURN_STILL_NOISE_RETURNS = 5
 
 
 def pose_check(reference, current, limits):
@@ -220,7 +222,7 @@ def check_clearance(geo, pose, action, cap, *, progress=0., age=0., moving=False
         # The ordinary forward guard must still be usable. Observed returns can
         # veto the turn. The rear and cable require a separate per-preview inspection.
         disc = geo.get("observed_turn_disc", {})
-        allowed = TURN_SMEAR_RETURNS if moving else 0
+        allowed = TURN_SMEAR_RETURNS if moving else TURN_STILL_NOISE_RETURNS
         returns = disc.get("obstacle_returns")
         if ("forward" not in geo["directions"] or geo["forward_clear_m"] < segment["translation_budget_m"] or
                 disc.get("radius_m", 0) < DISC_RADIUS_M or disc.get("floor_returns", 0) < 2 or

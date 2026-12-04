@@ -1653,3 +1653,5 @@ Dishwasher run aplYl6 reached the dishwasher: tracked to 0.49 m clear, the model
 Dishwasher run M4zt7f: model STOP overridden at 0.76 m clear, but the stopped model's waypoints are all zero, so the policy refused a forward step (native_path_does_not_support_forward_approach) and ended blocked. A verified, aligned target with an all-zero native path now gets a regular approach step (reason verified_target_ahead_after_model_stop).
 
 Dishwasher run SpImix ended blocked after one step: the model's path was a 0.26 rad in-place right turn toward the verified target already 10 deg right (inside the band), so no forward step was supported. An in-place native turn toward an aligned verified target now also gets a regular approach step.
+
+Dishwasher run NbokbR: an alignment turn was refused before it started because the still robot's turn disc flickered 3-4 obstacle returns (nearest real obstacle 1.34 m). The pre-turn check now allows TURN_STILL_NOISE_RETURNS = 5.

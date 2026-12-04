@@ -183,7 +183,7 @@ def test_only_authorized_heading_never_combined_translation(sign, direction, lea
         plan(p, cap)
 
 
-@pytest.mark.parametrize("change", [{"floor_returns": 0}, {"obstacle_returns": 1}, {"radius_m": 0.5}])
+@pytest.mark.parametrize("change", [{"floor_returns": 0}, {"obstacle_returns": 6}, {"radius_m": 0.5}])
 def test_inspection_cannot_replace_missing_or_obstructed_sensor_data(change):
     cap, p = proposed(turning(1), (0.2, 0.5), INSPECTED)
     p["identity"]["geometry"]["observed_turn_disc"].update(change)

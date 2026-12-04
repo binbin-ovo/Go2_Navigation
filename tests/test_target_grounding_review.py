@@ -185,8 +185,8 @@ def test_null_grid_and_review_presentation():
 def test_closed_private_trial_separates_rejected_mark_from_dispatch():
     workspace = Path(os.environ.get("GO2_WORKSPACE", Path.home() / "Robotics/Go2"))
     s = workspace / "runs/five_move/trial-THKUcr/session"
-    if not (s / "summary.json").is_file():
-        pytest.skip("Closed private November 19 box episode unavailable")
+    if not (s / "summary.json").is_file() or not (s / "session/requests").is_dir():
+        pytest.skip("Closed private November 19 box episode (with its raw requests) unavailable")
     trial = "T20261119-120816-01-3a48"
     summary, rows = episode_decisions(s)
     data = saved_input(s, trial + "-P002")

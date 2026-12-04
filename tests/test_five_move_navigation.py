@@ -699,7 +699,7 @@ def test_reference_can_guide_search_but_never_authorize_approach_or_bypass_clear
     with pytest.raises(Hold, match="unbound_reference_viewpoint"):
         select()
     msg["evidence"]["positive_reference"]["operator"] = "pilot"
-    msg["proposal"]["identity"]["geometry"]["observed_turn_disc"]["obstacle_returns"] = 1
+    msg["proposal"]["identity"]["geometry"]["observed_turn_disc"]["obstacle_returns"] = 6
     with pytest.raises(Hold, match="observed_turn_disc"):
         select()
 
