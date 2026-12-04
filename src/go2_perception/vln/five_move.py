@@ -3,7 +3,7 @@
 from copy import deepcopy
 import math
 
-from go2_perception.navigation import (MAX_EPISODE_SECONDS, area_check, bounded_number, image_bearing, select_action,
+from go2_perception.navigation import (MAX_EPISODE_SECONDS, MAX_MOVES, area_check, bounded_number, image_bearing, select_action,
                                        supported_ground)
 from .motion_profile import INSPECTED, PROFILE, Hold, wrap
 from .supervised import (
@@ -38,12 +38,21 @@ TERMINAL = {
 
 
 class EpisodeFakeGuards(FakeGuards):
-    """Invented observed room for the explicitly synthetic launcher."""
+    """Invented observed room for the explicitly synthetic launcher.
+
+    With target_m, the forward corridor ends at an invented target that far from the start,
+    so the synthetic episode's final model STOP is confirmed by geometry.
+    """
+
+    def __init__(self, *args, target_m=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.target_m = target_m
 
     def snapshot(self, observed_s=None):
         snap = super().snapshot(observed_s)
+        clear = 3.0 if self.target_m is None else max(0.0, self.target_m - math.hypot(self.x, self.y))
         snap["geometry"].update(
-            forward_clear_m=3.0,
+            forward_clear_m=round(clear, 3),
             observed_turn_disc={"radius_m": 0.65, "floor_returns": 50, "obstacle_returns": 0},
         )
         return snap
@@ -179,7 +188,7 @@ class EpisodeExecutor(Executor):
                 raise Hold("missing_grant_" + key)
         if grant["instruction"] != f"Go to the {grant['target']} and stop.":
             raise Hold("episode_target_and_instruction_mismatch")
-        if type(grant["max_moves"]) is not int or not 1 <= grant["max_moves"] <= 5:
+        if type(grant["max_moves"]) is not int or not 1 <= grant["max_moves"] <= MAX_MOVES:
             raise Hold("move_budget_out_of_range")
         bounded_number(grant["alignment_deg"], 8, 18, "alignment_band")
         bounded_number(grant["area_radius_m"], 1.2, 3.0, "area_radius")
@@ -236,6 +245,11 @@ class EpisodeExecutor(Executor):
             age_check(snap[key]["monotonic_s"], now, self.cap["limits"][ttl], key)
         pose_check(i["pose"], snap["pose"], self.cap["limits"])
         area_check(g, snap["pose"], attempts=len(self.attempts))
+
+    def stop_premature(self, proposal):
+        """True when LiDAR measures enough clear corridor ahead for another approach step."""
+        geo = proposal["identity"]["geometry"]
+        return bool(geo.get("available")) and geo.get("forward_clear_m", 0.0) >= ARRIVAL_CLEARANCE_M
 
     def target_within_reach(self, proposal, evidence):
         """True when the verified target is inside the alignment band and too close for another step."""
@@ -333,7 +347,14 @@ class EpisodeExecutor(Executor):
             self.tracked = self.tracked + 1 if evidence["method"] == "tracked_instance_heading" else 0
         self.emit({"type": "episode_observation", "nonce": self.nonce, "proposal": p, "evidence": evidence})
         if p["native_stop"]:
-            return self.finish("MODEL_STOPPED_ARRIVAL_UNVERIFIED", "native_stop")
+            if not (grounded and self.stop_premature(p)):
+                return self.finish("MODEL_STOPPED_ARRIVAL_UNVERIFIED", "native_stop")
+            # The fisheye makes a near target look reached; LiDAR still sees room to approach
+            # (2026-12-04 9eZ1cF stopped visibly short of the dishwasher).
+            self.emit({"type": "native_stop_overridden", "nonce": self.nonce,
+                       "prediction_id": ident["prediction_id"],
+                       "forward_clear_m": p["identity"]["geometry"]["forward_clear_m"]})
+            p = dict(p, native_stop=False)
         if len(self.attempts) >= self.grant["max_moves"]:
             return self.finish("MOVE_BUDGET_EXHAUSTED", "final_view_after_last_attempt")
         try:
@@ -357,7 +378,7 @@ class EpisodeExecutor(Executor):
     def dispatch(self, proposal, evidence, selected):
         i, action, g = proposal["identity"], selected["action"], self.grant
         slot = len(self.attempts) + 1
-        if self.state != "OBSERVING" or slot > min(5, g["max_moves"]) or self.cancelled.is_set():
+        if self.state != "OBSERVING" or slot > min(MAX_MOVES, g["max_moves"]) or self.cancelled.is_set():
             raise Hold("episode_dispatch_refused")
         binding = {
             "grant": digest(g),

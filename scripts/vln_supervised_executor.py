@@ -109,7 +109,7 @@ def main(argv=None):
         if a.five_move_episode:
             from go2_perception.vln.five_move import EpisodeExecutor, EpisodeFakeGuards
             if not live:
-                guards = EpisodeFakeGuards()
+                guards = EpisodeFakeGuards(target_m=0.78)
             executor = EpisodeExecutor(capability, a.nonce, guards=guards, live=live, motion=motion,
                                        cancelled=cancelled, emit=emit)
         else:

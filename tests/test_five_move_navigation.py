@@ -450,7 +450,7 @@ def test_archive_native_current_uses_grid_index_but_hashes_the_correct_job_frame
     assert prediction_source_image(request, {"native_selected_frame_indices": [0, 7]}, tmp_path) is None
 
 
-@pytest.mark.parametrize("budget", [0, 6, False])
+@pytest.mark.parametrize("budget", [0, 11, False])
 def test_child_rejects_grant_outside_dispatch_cap(budget):
     clock = Clock()
     ex = EpisodeExecutor(
@@ -494,7 +494,7 @@ def test_published_contract_accepts_actual_grant_active_terminal_and_fixture():
     for event in events:
         if event["type"] == "episode_state":
             validator.validate(event["episode"])
-    assert not validator.is_valid(dict(ex.grant, max_moves=6))
+    assert not validator.is_valid(dict(ex.grant, max_moves=11))
     assert not validator.is_valid(dict(ex.public(), outcome="GOAL_VISIBLE"))
 
 
@@ -981,3 +981,13 @@ def test_verified_target_that_closes_the_corridor_counts_as_arrival():
     far["proposal"]["identity"]["geometry"]["forward_clear_m"] = 0.39
     ex2.observe(far)
     assert ex2.outcome != "MODEL_STOPPED_ARRIVAL_UNVERIFIED"
+
+
+@pytest.mark.parametrize("geometry,premature", [
+    ({"available": True, "forward_clear_m": 1.4}, True),
+    ({"available": True, "forward_clear_m": 0.45}, False),
+    ({"available": False, "forward_clear_m": 1.4}, False),
+])
+def test_model_stop_is_overridden_only_while_lidar_sees_room_ahead(geometry, premature):
+    proposal = {"identity": {"geometry": geometry}}
+    assert EpisodeExecutor.stop_premature(None, proposal) is premature

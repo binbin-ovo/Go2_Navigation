@@ -16,7 +16,7 @@ from go2_perception.vln.supervised import Hold, capability_check, contract_versi
 from go2_perception.vln.supervised_app import StationaryMockSource, SupervisedApp
 from go2_perception.vln.supervised_executor import ExecutorClient
 from go2_perception.vln import session_runner as interactive
-from go2_perception.navigation import (DEFAULT_ALIGNMENT_DEG, DEFAULT_MOVES, DEFAULT_RADIUS_M, DEFAULT_SECONDS,
+from go2_perception.navigation import (DEFAULT_ALIGNMENT_DEG, DEFAULT_MOVES, DEFAULT_RADIUS_M, MAX_MOVES, DEFAULT_SECONDS,
                                        MAX_EPISODE_SECONDS)
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -31,7 +31,7 @@ def add_episode_limits(p):
 
 def valid_episode_limits(a):
     return (
-        1 <= a.move_budget <= 5
+        1 <= a.move_budget <= MAX_MOVES
         and 5 <= a.episode_seconds <= MAX_EPISODE_SECONDS
         and 1.2 <= a.area_radius_m <= 3
         and 8 <= a.alignment_deg <= 18

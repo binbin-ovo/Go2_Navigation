@@ -60,17 +60,17 @@ Wait for `Display: http://127.0.0.1:8766/` (the model takes about 45 s to load),
 4. **STOP EPISODE** stops the robot at any time.
 5. Only when the Go2 is really at the target (usually after the model stops, *MODEL_STOPPED_ARRIVAL_UNVERIFIED*), press **Robot has arrived: end the episode** (`GOAL_CONFIRMED`). It ends the episode at once, so it is not offered before the first move.
 
-Limits per episode: 5 moves, 360 s, 3 m from the start, forward steps 0.30–0.60 m at 1.0 m/s, turns 20–30° at 2.0 rad/s. The Go2's own obstacle avoidance stays on.
+Limits per episode: up to 10 moves (`--move-budget`), 360 s, 3 m from the start, forward steps 0.30–0.60 m at 1.0 m/s, turns 20–30° at 2.0 rad/s. The Go2's own obstacle avoidance stays on.
 
 ## 3b. One-click autonomous run (for demos)
 
 Instead of section 3, start with `--autonomous` and your target and name:
 
 ```bash
-GO2_SUPERVISED_LIVE=1 "$GO2_WORKSPACE/envs/core/bin/python" app.py supervised --live-exclusive --autonomous --target dishwasher --operator yourname --move-budget 5 --episode-seconds 360 --area-radius-m 3 --alignment-deg 15
+GO2_SUPERVISED_LIVE=1 "$GO2_WORKSPACE/envs/core/bin/python" app.py supervised --live-exclusive --autonomous --target dishwasher --operator yourname --move-budget 10 --episode-seconds 360 --area-radius-m 3 --alignment-deg 15
 ```
 
-Open `http://127.0.0.1:8766/` and press **Start autonomous navigation**. Nothing else is asked: launching with `--autonomous` is your statement that the area is inspected and you can intervene, and the system enrolls the model's own mark as the target whenever it would have asked you to identify it. Every automatic decision is logged in the run. The robot can therefore head for a wrong object if the model marks one; **STOP EPISODE** and the remote still stop it at any time, and all LiDAR, area, move and time limits still apply.
+Open `http://127.0.0.1:8766/` and press **Start autonomous navigation**. Nothing else is asked: launching with `--autonomous` is your statement that the area is inspected and you can intervene, and the system enrolls the model's own mark as the target whenever it would have asked you to identify it. Every automatic decision is logged in the run. The robot can therefore head for a wrong object if the model marks one; **STOP EPISODE** and the remote still stop it at any time, and all LiDAR, area, move and time limits still apply. A model STOP is only accepted once LiDAR measures less than 0.60 m clear ahead; the fisheye camera makes the target look reached from further away.
 
 If the episode ends with `robot_emergency_stop_engaged` (or the robot never moves and its status shows `error_code` 1002), the remote's emergency stop is latched. Clear it on the remote so the Go2 stands normally again, keep your hands off the sticks, then quit and start a new episode.
 
