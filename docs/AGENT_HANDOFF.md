@@ -1632,3 +1632,5 @@ remain out of scope.
 ### 2026-12-04: model STOP needs LiDAR confirmation; up to 10 moves
 
 Run 9eZ1cF (autonomous, ~3 m start) walked 1.8 m in 5 moves and ended on the model's native STOP visibly short of the dishwasher: the fisheye makes a near target look reached. A native STOP is now accepted only when the target is not grounded, geometry is unavailable, or LiDAR measures less than `ARRIVAL_CLEARANCE_M` (0.60 m) clear ahead; otherwise a `native_stop_overridden` event is logged and approach continues. The move budget cap is now `MAX_MOVES = 10` (CLI, grant check, dispatch, schema). The synthetic launcher's fake guards place an invented target 0.78 m ahead so the mock episode's final STOP is confirmed.
+
+Run qkHiEk (same day) ended SENSOR_OR_CONTROL_FAILURE after one 0.58 m step: the robot stopped and stood still, but `release_api_control` returned 3104 (RPC client timeout), so the release and post-release stillness were unverified and the lock was kept. The executor now retries the release up to twice on 3104.

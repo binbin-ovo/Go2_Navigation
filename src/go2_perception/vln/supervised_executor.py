@@ -21,6 +21,9 @@ from .motion_profile import measure_outcome, wrap
 from .supervised import (CONTROL_REVISION, Hold, age_check, capability_check, check_inspection, contract_version, current_checks,
                          revalidate, validate_record)
 
+RPC_TIMEOUT_CODE = 3104  # unitree_sdk2py RPC_ERR_CLIENT_API_TIMEOUT
+RELEASE_RETRIES = 2
+
 # Sport-state error_code values seen while the robot stands and walks normally (Go2 Pro, 2026-11-15/18:
 # every state sample of the canonical moves and statuses reads 100). The controller emergency stop sets
 # 1002 (2026-11-18). Anything else HOLDs.
@@ -377,6 +380,11 @@ class HardwareMotion:
 
             def release_api_control(self):
                 code = outer.route.release_api_control()
+                # A release RPC can time out once on a busy link (2026-12-04 qkHiEk); releasing is idempotent.
+                for _ in range(RELEASE_RETRIES):
+                    if code != RPC_TIMEOUT_CODE:
+                        break
+                    code = outer.route.release_api_control()
                 result["release_rpc_code"], result["ownership_released"] = code, code == 0
                 return code
 
