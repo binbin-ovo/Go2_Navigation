@@ -23,6 +23,8 @@ SCHEMA = "go2-five-move-episode-v1"
 TRACK_HEADING_RAD = math.radians(6)
 TRACK_TRANSLATION_M = 0.8
 TRACK_MAX = 2
+# Clear corridor below which no approach step fits (0.30 m step + 0.25 m reserve + 0.05 m).
+ARRIVAL_CLEARANCE_M = 0.60
 EMERGENCY_STOP_CODE = 1002  # robot error_code while the remote's emergency stop is latched
 TERMINAL = {
     "GOAL_CONFIRMED",
@@ -235,6 +237,15 @@ class EpisodeExecutor(Executor):
         pose_check(i["pose"], snap["pose"], self.cap["limits"])
         area_check(g, snap["pose"], attempts=len(self.attempts))
 
+    def target_within_reach(self, proposal, evidence):
+        """True when the verified target is inside the alignment band and too close for another step."""
+        point, geo = proposal["point_fraction"], proposal["identity"]["geometry"]
+        if point is None or not geo.get("available"):
+            return False
+        bearing = image_bearing(point, evidence["camera"], self.cap["mapping"])
+        return (abs(bearing) <= math.radians(self.grant["alignment_deg"])
+                and geo.get("forward_clear_m", math.inf) < ARRIVAL_CLEARANCE_M)
+
     def track(self, proposal, evidence):
         """Keep an appearance-verified instance through views where features fail (a plain front).
 
@@ -331,6 +342,10 @@ class EpisodeExecutor(Executor):
                 inspected=self.inspected, target_heading=self.target_heading,
             )
         except Hold as exc:
+            if grounded and self.target_within_reach(p, evidence):
+                # The verified, centred target itself closes the corridor: the robot stands at it
+                # (2026-12-04 zs8Y5Z ended "blocked" 0.39 m from the dishwasher it was facing).
+                return self.finish("MODEL_STOPPED_ARRIVAL_UNVERIFIED", "verified_target_ahead_within_stopping_distance")
             return self.finish("BLOCKED_OR_NO_USEFUL_ACTION", str(exc))
         if selected.get("review"):
             self.state, self.reason = "IDENTIFYING", selected["reason"]

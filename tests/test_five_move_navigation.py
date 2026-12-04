@@ -966,3 +966,18 @@ def test_a_verified_guard_stop_ends_the_move_not_the_episode():
     ex._fake_motion = guard_stopped
     ex.observe(observation(ex, 1))
     assert ex.state != "TERMINAL" and ex.outcome is None and len(ex.attempts) == 1
+
+
+def test_verified_target_that_closes_the_corridor_counts_as_arrival():
+    # 2026-12-04 zs8Y5Z: 0.39 m from the centred, verified dishwasher, the episode said "blocked".
+    ex, _ = episode()
+    msg = observation(ex, 1, angle=2)
+    msg["proposal"]["identity"]["geometry"]["forward_clear_m"] = 0.39
+    ex.observe(msg)
+    assert ex.outcome == "MODEL_STOPPED_ARRIVAL_UNVERIFIED"
+    assert ex.reason == "verified_target_ahead_within_stopping_distance" and not ex.attempts
+    ex2, _ = episode()
+    far = observation(ex2, 1, angle=25)  # off-centre: still a refusal, not an arrival
+    far["proposal"]["identity"]["geometry"]["forward_clear_m"] = 0.39
+    ex2.observe(far)
+    assert ex2.outcome != "MODEL_STOPPED_ARRIVAL_UNVERIFIED"
