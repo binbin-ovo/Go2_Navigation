@@ -20,7 +20,7 @@ from .supervised import (
 from .supervised_executor import Executor, FakeGuards, result_record
 
 SCHEMA = "go2-five-move-episode-v1"
-TRACK_HEADING_RAD = math.radians(6)
+TRACK_HEADING_RAD = math.radians(12)  # close up, sideways motion shifts the bearing ~8 deg per 0.5 m (2026-12-04 2busw8)
 TRACK_TRANSLATION_M = 0.8
 TRACK_MAX = 4  # a plain appliance front gives no features for several close views (2026-12-04 X5q1da)
 # Clear corridor below which no approach step fits, not even the short final step

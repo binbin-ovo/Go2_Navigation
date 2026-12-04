@@ -1645,3 +1645,5 @@ Evaluation dishwasher run 3 (WC0AIV) ended BLOCKED 0.3 s into its first right se
 Dishwasher run skId63 hit 7 smeared returns mid-turn (nearest real obstacle 1.0 m); the mid-turn tolerance is now 20.
 
 Final approach step (operator: get to about 0.3 m): when the target is verified, aligned and 0.40-0.55 m clear (head 0.5-0.65 m away), the policy takes a 0.15 m step with a 0.20 m reserve (observed forward overshoot 0.11-0.17 m), ending with the head about 0.2-0.35 m from the target. ARRIVAL_CLEARANCE_M is now FINAL_MIN_CLEAR_M = 0.40. Not yet run on hardware.
+
+Dishwasher run 2busw8 ended on a model STOP 0.56 m clear because heading tracking missed by 8.3 deg (sideways motion close to the target shifts its bearing); the final step needs a confirmed target. Tracking now accepts 12 deg (executor and policy).

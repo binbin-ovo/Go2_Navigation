@@ -634,7 +634,7 @@ def supported_ground(grant, proposal, evidence):
         if not (isinstance(t.get("from_prediction_id"), str)
                 and all(type(t.get(k)) in (int, float) and math.isfinite(t[k])
                         for k in ("heading_error_rad", "translation_m"))
-                and abs(t["heading_error_rad"]) <= math.radians(6) and 0 <= t["translation_m"] <= 0.8
+                and abs(t["heading_error_rad"]) <= math.radians(12) and 0 <= t["translation_m"] <= 0.8
                 and type(t.get("consecutive")) is int and 1 <= t["consecutive"] <= 4):
             raise Hold("insufficient_tracking_evidence")
         return True
