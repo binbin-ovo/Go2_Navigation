@@ -914,7 +914,7 @@ def test_heading_tracking_keeps_a_verified_instance_through_featureless_views():
     tracked = track(seen + math.radians(3))
     assert tracked["status"] == "supported" and tracked["method"] == "tracked_instance_heading"
     assert supported_ground(ex.grant, prop, tracked) is True
-    for kwargs in ({"heading": seen + math.radians(10)}, {"xy": (pose["x_m"] - 1.0, pose["y_m"])}, {"tracked": 2},
+    for kwargs in ({"heading": seen + math.radians(10)}, {"xy": (pose["x_m"] - 1.0, pose["y_m"])}, {"tracked": 4},
                    {"heading": None}):
         assert track(**kwargs)["status"] == "uncertain"
     forged = dict(tracked, tracking=dict(tracked["tracking"], heading_error_rad=0.5))

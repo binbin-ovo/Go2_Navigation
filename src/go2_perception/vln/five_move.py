@@ -22,7 +22,7 @@ from .supervised_executor import Executor, FakeGuards, result_record
 SCHEMA = "go2-five-move-episode-v1"
 TRACK_HEADING_RAD = math.radians(6)
 TRACK_TRANSLATION_M = 0.8
-TRACK_MAX = 2
+TRACK_MAX = 4  # a plain appliance front gives no features for several close views (2026-12-04 X5q1da)
 # Clear corridor below which no approach step fits (0.30 m step + 0.25 m reserve + 0.05 m).
 ARRIVAL_CLEARANCE_M = 0.60
 EMERGENCY_STOP_CODE = 1002  # robot error_code while the remote's emergency stop is latched
