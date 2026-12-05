@@ -460,11 +460,15 @@ def final_step(cap):
 
 # Remembered target position (2026-12-04 stove runs stalled 0.55-0.7 m clear: every regular
 # step held back 0.55 m of clearance, leaving a band where neither it nor the final step fit).
-ANCHOR_STANDOFF_M = 0.30  # goal: head this far from the remembered target front
-ANCHOR_RESERVE_M = 0.10  # LiDAR clearance kept beyond the expected travel
-# Dispatch also charges geometry age x speed (about 0.05-0.10 m) and readings move a few cm
-# (2026-12-05 OQcLAd, ShpeM3). With the reserve this leaves about 0.25 m clear: head 0.35 m from the target.
-ANCHOR_NOISE_M = 0.15  # 0.10 was still refused twice at 0.52 m clear (2026-12-05 T9N5th)
+ANCHOR_STANDOFF_M = 0.20  # goal: head this far from the remembered target front (operator request 2026-12-05)
+# No reserve beyond the expected travel: forward_clear_m already keeps 0.10 m in front of the head,
+# and the dispatch margin below is clearance the step never uses.
+ANCHOR_RESERVE_M = 0.0
+# Dispatch charges geometry age x speed (up to about 0.15 m) and readings move a few cm: 0.05 m
+# and 0.10 m were refused (2026-12-05 OQcLAd, ShpeM3, T9N5th). So the last step ends about
+# 0.12-0.15 m clear: head 0.22-0.25 m from the target.
+ANCHOR_NOISE_M = 0.15
+ANCHOR_FINAL_TRAVEL_M = 0.25  # a longer approach first stops this far short, then takes one short step
 # Short steps barely overshoot (0.20 m requests travelled 0.19-0.23 m) while 0.60 m requests travel
 # 0.7-0.83 m; the episode ratio from long steps left the head 0.45 m away (2026-12-05 FUjZoG).
 SHORT_REQUEST_M, SHORT_STEP_RATIO = 0.30, 1.15
@@ -473,19 +477,24 @@ FORWARD_RATIO_PRIOR = 1.2  # travelled / requested: 0.60 m steps travelled 0.64-
 
 
 def anchor_step(grant, cap, proposal, remaining, ratio, attempts):
-    """Forward step whose expected travel (requested x ratio) leaves the head ANCHOR_STANDOFF_M
-    from the remembered target. LiDAR must show that travel plus ANCHOR_RESERVE_M clear.
-    None when no admissible step remains."""
+    """Forward step toward the remembered target. Up to SHORT_REQUEST_M of request the travel is
+    predictable, so the last step is a short one sized to end ANCHOR_STANDOFF_M from the target;
+    anything longer first stops ANCHOR_FINAL_TRAVEL_M short of it. LiDAR must show the expected
+    travel plus ANCHOR_NOISE_M clear. None when no admissible step remains."""
     ident = proposal["identity"]
     geo, pose = ident["geometry"], ident["pose"]
     if not geo.get("available"):
         return None
     travel = min(remaining, geo["forward_clear_m"] - ANCHOR_RESERVE_M - ANCHOR_NOISE_M)
-    requested = travel / ratio
-    if requested <= SHORT_REQUEST_M:
+    if travel > SHORT_REQUEST_M * SHORT_STEP_RATIO:
+        travel -= ANCHOR_FINAL_TRAVEL_M
+        if travel / ratio <= SHORT_REQUEST_M:
+            ratio = SHORT_STEP_RATIO
+        requested = max(MIN_FORWARD, travel / ratio)
+    else:
         ratio = SHORT_STEP_RATIO
-        requested = min(SHORT_REQUEST_M, travel / ratio)
-    requested = math.floor(min(FORWARD_CAP, cap["limits"]["forward_m"], requested) * 100) / 100
+        requested = travel / ratio
+    requested = math.floor(min(FORWARD_CAP, cap["limits"]["forward_m"], requested) * 100 + 1e-9) / 100
     if requested < MIN_FORWARD:
         return None
     action = primitive(cap, "forward", requested, "remembered_target_position")

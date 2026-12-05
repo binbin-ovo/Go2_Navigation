@@ -26,6 +26,8 @@ TRACK_HEADING_RAD = math.radians(12)  # close up, sideways motion shifts the bea
 TRACK_TRANSLATION_M = 0.8
 TRACK_MAX = 4  # a plain appliance front gives no features for several close views (2026-12-04 X5q1da)
 STOP_REVIEW_MAX = 2  # per episode
+ANCHOR_LIDAR_RANGE_M = 1.0
+HEAD_MARGIN_M = 0.10  # forward_clear_m stops this far in front of the head
 ANCHOR_FACE_RAD = math.radians(7)  # a minimum 12 deg turn lands about 10 deg
 ANCHOR_TURN_MAX = 3  # per episode: turns back toward the remembered target
 PRESEND_REFUSAL_MAX = 2  # per episode: steps refused on clearance before any command was sent
@@ -412,6 +414,10 @@ class EpisodeExecutor(Executor):
             # Facing the remembered target: size the step from its odometry position and this
             # episode's measured overshoot, whatever the model marks or stops on now.
             remaining, bearing = plan
+            if geo.get("available") and geo.get("forward_clear_m", math.inf) <= ANCHOR_LIDAR_RANGE_M:
+                # Facing the remembered target at close range, the corridor return is that target:
+                # the live reading replaces the remembered distance (0.25 m apart in iJT15l).
+                remaining = geo["forward_clear_m"] - (ANCHOR_STANDOFF_M - HEAD_MARGIN_M)
             if (abs(bearing) > ANCHOR_FACE_RAD and self.anchor_turns < ANCHOR_TURN_MAX
                     and len(self.attempts) < self.grant["max_moves"]):
                 # Forward steps drift a few degrees left each; square up to the remembered target

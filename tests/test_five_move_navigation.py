@@ -1050,10 +1050,11 @@ def test_remembered_target_sizes_the_step_from_odometry_and_measured_overshoot()
     prop["identity"]["geometry"]["forward_clear_m"] = 1.0
     ex.remember_target(prop, msg["evidence"])
     remaining, bearing = ex.anchor_plan(prop)
-    assert remaining == pytest.approx(0.8) and bearing == pytest.approx(0.0)  # 1.0 + 0.5 - 0.4 head - 0.3 standoff
+    assert remaining == pytest.approx(0.9) and bearing == pytest.approx(0.0)  # 1.0 + 0.5 - 0.4 head - 0.2 standoff
     step = anchor_step(ex.grant, ex.cap, prop, remaining, 1.2, 0)
-    assert step["action"]["magnitude"] == 0.60 and step["reason"] == "approach_remembered_target_position"
-    assert step["action"]["segment"]["required_clearance"] == pytest.approx(0.60 * 1.2 + 0.10)
+    # 0.85 m of room (0.15 m dispatch margin), stopping 0.25 m short for the final short step
+    assert step["action"]["magnitude"] == 0.50 and step["reason"] == "approach_remembered_target_position"
+    assert step["action"]["segment"]["required_clearance"] == pytest.approx(0.50 * 1.2)
     near = anchor_step(ex.grant, ex.cap, prop, 0.30, 1.2, 0)
     assert near["action"]["magnitude"] == 0.26  # short steps use the 1.15x short-step overshoot
     prop["identity"]["geometry"]["forward_clear_m"] = 0.25  # LiDAR has the final say
@@ -1066,10 +1067,10 @@ def test_remembered_target_sizes_the_step_from_odometry_and_measured_overshoot()
 def test_remembered_target_ends_the_episode_at_the_standoff_even_without_a_model_mark():
     ex, _ = episode()
     first = observation(ex, 1, angle=0.0)
-    first["proposal"]["identity"]["geometry"]["forward_clear_m"] = 0.25  # front 0.75 m ahead of base_link
+    first["proposal"]["identity"]["geometry"]["forward_clear_m"] = 0.15  # front 0.65 m ahead of base_link
     ex.remember_target(first["proposal"], first["evidence"])
     msg = observation(ex, 2)  # target absent from the model's view
-    msg["proposal"]["identity"]["geometry"]["forward_clear_m"] = 0.25
+    msg["proposal"]["identity"]["geometry"]["forward_clear_m"] = 0.15
     ex.observe(msg)
     assert ex.state == "TERMINAL" and ex.reason == "remembered_target_position_reached"
 
