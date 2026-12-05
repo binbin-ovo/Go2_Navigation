@@ -18,10 +18,10 @@ OBJECTS = {
     "stove": (1.98, -2.15, 0.72, 0.64, 0.90),
     "panel_cabinet": (2.00, -0.63, 0.64, 0.62, 0.85),
     "bin": (0.35, -1.40, 0.38, 0.36, 0.65),
-    "cabinet": (2.00, -1.29, .64, .64, .85),
-    "far_cabinet": (2.00, -2.91, .64, .64, .85),
-    "table": (-.74, -2.30, .96, 1.22, .88),
-    "rear_chair": (-2.68, -.82, .48, .48, .87),
+    "cabinet": (2.00, -1.29, 0.64, 0.64, 0.85),
+    "far_cabinet": (2.00, -2.91, 0.64, 0.64, 0.85),
+    "table": (-0.74, -2.30, 0.96, 1.22, 0.88),
+    "rear_chair": (-2.68, -0.82, 0.48, 0.48, 0.87),
     "chair": (0.95, -2.20, 0.46, 0.47, 0.89),
 }
 CAMERA_X, CAMERA_Z, WIDE_FOV_Y = 0.335, 0.280, 76.0
@@ -131,26 +131,32 @@ def kitchen_xml(appearance="matched"):
             solid=True,
         )
         box(name + "_kick", (x - 0.003, y, 0.046), (0.004, w * 0.49, 0.045), "dark")
-    box("back_wall_tile", (2.63,-.83,1.19), (.012,1.91,.28),"trim")
-    box("side_door", (2.62,1.73,1.04), (.019,.47,1.04),"dark")
-    box("rear_door",(-3.827,-.98,1.03),(.017,.43,1.03),"white")
-    box("rear_handle",(-3.792,-.66,.95),(.025,.065,.012),"trim")
+    box("back_wall_tile", (2.63, -0.83, 1.19), (0.012, 1.91, 0.28), "trim")
+    box("side_door", (2.62, 1.73, 1.04), (0.019, 0.47, 1.04), "dark")
+    box("rear_door", (-3.827, -0.98, 1.03), (0.017, 0.43, 1.03), "white")
+    box("rear_handle", (-3.792, -0.66, 0.95), (0.025, 0.065, 0.012), "trim")
     # Rear-facing view of a second chair, including open space between the legs.
-    box("rear_seat",(-2.44,-.82,.45),(.24,.24,.025),"enamel",solid=True)
-    for idx,(x,y) in enumerate(((-2.23,-1.02),(-2.23,-.62),(-2.65,-1.02),(-2.65,-.62))):
-        cylinder(f"rear_leg{idx}",(x,y,0),(x,y,.45 if idx<2 else .82),.021,"oak",solid=True)
-    box("rear_back",(-2.64,-.82,.78),(.03,.24,.085),"enamel",solid=True)
+    box("rear_seat", (-2.44, -0.82, 0.45), (0.24, 0.24, 0.025), "enamel", solid=True)
+    for idx, (x, y) in enumerate(((-2.23, -1.02), (-2.23, -0.62), (-2.65, -1.02), (-2.65, -0.62))):
+        cylinder(
+            f"rear_leg{idx}", (x, y, 0), (x, y, 0.45 if idx < 2 else 0.82), 0.021, "oak", solid=True
+        )
+    box("rear_back", (-2.64, -0.82, 0.78), (0.03, 0.24, 0.085), "enamel", solid=True)
     # Baked broad luminance gradients on the steel front, shared mesh in both visual conditions.
-    for name in ("dishwasher","fridge"):
-        x,y,width,_,h = OBJECTS[name]
+    for name in ("dishwasher", "fridge"):
+        x, y, width, _, h = OBJECTS[name]
         for stripe in range(48):
-            t=(stripe+.5)/48
-            luma=.51+.17*math.sin(2*math.pi*t+.35)+.12*math.cos(4*math.pi*t)
-            mat=f"face_{name}_{stripe}"
-            rgb=(luma*.94,luma,luma*1.03) if appearance=="matched" else (.64,.65,.65)
-            elem(asset,"material",name=mat,rgba=vec((*rgb,1)),specular=".39",shininess=".55")
-            box(name+f"_face{stripe}",(x-.001,y+width*(t-.5),.5*(h+.09)),
-                (.001,width/96+.00006,.5*(h-.09)),mat)
+            t = (stripe + 0.5) / 48
+            luma = 0.51 + 0.17 * math.sin(2 * math.pi * t + 0.35) + 0.12 * math.cos(4 * math.pi * t)
+            mat = f"face_{name}_{stripe}"
+            rgb = (luma * 0.94, luma, luma * 1.03) if appearance == "matched" else (0.64, 0.65, 0.65)
+            elem(asset, "material", name=mat, rgba=vec((*rgb, 1)), specular=".39", shininess=".55")
+            box(
+                name + f"_face{stripe}",
+                (x - 0.001, y + width * (t - 0.5), 0.5 * (h + 0.09)),
+                (0.001, width / 96 + 0.00006, 0.5 * (h - 0.09)),
+                mat,
+            )
     box("dish_controls", (1.991, 0, 0.802), (0.012, 0.292, 0.034), "steel")
     box("dish_recess", (1.972, 0, 0.766), (0.013, 0.130, 0.013), "dark")
     box("dish_handle", (1.949, 0, 0.783), (0.013, 0.180, 0.009), "trim")
@@ -162,18 +168,20 @@ def kitchen_xml(appearance="matched"):
     for i, y in enumerate((0.703, 0.785)):
         cylinder(f"fridge_handle{i}", (1.845, y, 0.84), (1.845, y, 1.29), 0.012, "trim")
     # Countertop silhouettes and the sink visible above the appliance in the recorded kitchen.
-    cylinder("tap_upright", (2.44,-.05,.90), (2.44,-.05,1.15), .014, "trim")
-    cylinder("tap_bridge", (2.44,-.05,1.15), (2.32,-.05,1.15), .014, "trim")
-    for i,y in enumerate((-1.51,-1.44,-.85,.25,1.63,2.45)):
-        z = .07 + .035 * (i % 3)
-        cylinder(f"bottle{i}", (2.47,y,.90), (2.47,y,.90+z), .027, ("blue","white","dark")[i%3])
-    box("bin_body", (.53,-1.40,.315), (.18,.19,.315), "dark", solid=True)
-    box("bin_lid", (.53,-1.40,.64), (.19,.20,.02), "trim", solid=True)
-    box("table_top", (-.13,-2.30,.84), (.61,.48,.036), "oak", solid=True)
-    for i,(x,y) in enumerate(((-.68,-2.72),(.42,-2.72),(-.68,-1.88),(.42,-1.88))):
-        cylinder(f"table_leg{i}",(x,y,0),(x,y,.81),.03,"trim",solid=True)
-    for i,y in enumerate((-.86,-.51,-.20)):
-        box(f"bag{i}",(-3.51,y,.22),(.18,.14,.22),"oak" if i==1 else "red",solid=True)
+    cylinder("tap_upright", (2.44, -0.05, 0.90), (2.44, -0.05, 1.15), 0.014, "trim")
+    cylinder("tap_bridge", (2.44, -0.05, 1.15), (2.32, -0.05, 1.15), 0.014, "trim")
+    for i, y in enumerate((-1.51, -1.44, -0.85, 0.25, 1.63, 2.45)):
+        z = 0.07 + 0.035 * (i % 3)
+        cylinder(
+            f"bottle{i}", (2.47, y, 0.90), (2.47, y, 0.90 + z), 0.027, ("blue", "white", "dark")[i % 3]
+        )
+    box("bin_body", (0.53, -1.40, 0.315), (0.18, 0.19, 0.315), "dark", solid=True)
+    box("bin_lid", (0.53, -1.40, 0.64), (0.19, 0.20, 0.02), "trim", solid=True)
+    box("table_top", (-0.13, -2.30, 0.84), (0.61, 0.48, 0.036), "oak", solid=True)
+    for i, (x, y) in enumerate(((-0.68, -2.72), (0.42, -2.72), (-0.68, -1.88), (0.42, -1.88))):
+        cylinder(f"table_leg{i}", (x, y, 0), (x, y, 0.81), 0.03, "trim", solid=True)
+    for i, y in enumerate((-0.86, -0.51, -0.20)):
+        box(f"bag{i}", (-3.51, y, 0.22), (0.18, 0.14, 0.22), "oak" if i == 1 else "red", solid=True)
     box("oven_black_door", (1.966, -2.15, 0.41), (0.019, 0.321, 0.247), "dark")
     box("oven_glass", (1.944, -2.15, 0.418), (0.005, 0.265, 0.175), "glass")
     box("oven_handle", (1.912, -2.15, 0.69), (0.015, 0.293, 0.013), "trim")
@@ -274,19 +282,21 @@ def scene_assets(appearance):
     if appearance == "flat":
         return {}
     rng = np.random.default_rng(127)
-    y,x = np.indices((256,512))
-    wood = 5*np.sin(x/4 + .9*np.sin(y/45)) + 3*np.sin(x/2.7+y/92)
-    planks = (x//52 % 3)*3 - 21*((x%52 == 0) | ((y + 71*(x//52))%246==0))
-    tone = 12*np.cos(2*np.pi*x/512) + 39*np.cos(4*np.pi*x/512 + .21*np.sin(y/46))
-    tones = {"tile": ([173,143,110],wood+planks+rng.normal(0,1,(256,512))),
-             "steel": ([170,177,181],tone+rng.normal(0,2,(256,1)))}
+    y, x = np.indices((256, 512))
+    wood = 5 * np.sin(x / 4 + 0.9 * np.sin(y / 45)) + 3 * np.sin(x / 2.7 + y / 92)
+    planks = (x // 52 % 3) * 3 - 21 * ((x % 52 == 0) | ((y + 71 * (x // 52)) % 246 == 0))
+    tone = 12 * np.cos(2 * np.pi * x / 512) + 39 * np.cos(4 * np.pi * x / 512 + 0.21 * np.sin(y / 46))
+    tones = {
+        "tile": ([173, 143, 110], wood + planks + rng.normal(0, 1, (256, 512))),
+        "steel": ([170, 177, 181], tone + rng.normal(0, 2, (256, 1))),
+    }
     assets = {}
-    for name,(color,delta) in tones.items():
-        rgb = np.clip(np.asarray(color)+delta[:,:,None],0,255).astype(np.uint8)
-        ok,png=cv2.imencode(".png",rgb[:,:,::-1],[cv2.IMWRITE_PNG_COMPRESSION,3])
+    for name, (color, delta) in tones.items():
+        rgb = np.clip(np.asarray(color) + delta[:, :, None], 0, 255).astype(np.uint8)
+        ok, png = cv2.imencode(".png", rgb[:, :, ::-1], [cv2.IMWRITE_PNG_COMPRESSION, 3])
         if not ok:
             raise ValueError("texture encoding failed")
-        assets[name+".png"]=png.tobytes()
+        assets[name + ".png"] = png.tobytes()
     return assets
 
 
@@ -295,7 +305,9 @@ class Kitchen(CameraRoom):
         import mujoco
 
         self.mj = mujoco
-        self.model = mujoco.MjModel.from_xml_string(kitchen_xml(appearance), assets=scene_assets(appearance))
+        self.model = mujoco.MjModel.from_xml_string(
+            kitchen_xml(appearance), assets=scene_assets(appearance)
+        )
         self.data = mujoco.MjData(self.model)
         self.proxy = self.model.geom("proxy_collision").id
         self.floor = self.model.geom("floor").id
@@ -373,8 +385,11 @@ class Kitchen(CameraRoom):
 
     def clearance(self):
         # Signed separation of proxy and actual solid mesh at this pose (floor excluded).
-        return min(self.mj.mj_geomDistance(self.model, self.data, self.proxy, i, .16, None)
-                   for i in range(self.model.ngeom) if i != self.floor and self.model.geom_group[i] == 0)
+        return min(
+            self.mj.mj_geomDistance(self.model, self.data, self.proxy, i, 0.16, None)
+            for i in range(self.model.ngeom)
+            if i != self.floor and self.model.geom_group[i] == 0
+        )
 
     def overlaps(self):
         return self.clearance() < 0

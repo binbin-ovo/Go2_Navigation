@@ -48,26 +48,32 @@ def test_declared_starts_and_scene():
         front, cy, *_ = OBJECTS[r["target"]]
         assert math.hypot(x - front, y - cy) == pytest.approx(r["range_m"])
         assert 2 <= r["range_m"] <= 3 and abs(y - cy) <= 0.30
-        offset={"A":0,"B":-60,"C":180}[r["condition"]]
-        assert abs(math.remainder(a-math.atan2(cy-y,front-x)-math.radians(offset),2*math.pi)) <= math.radians(5)
+        offset = {"A": 0, "B": -60, "C": 180}[r["condition"]]
+        assert abs(
+            math.remainder(a - math.atan2(cy - y, front - x) - math.radians(offset), 2 * math.pi)
+        ) <= math.radians(5)
         assert not score(r["pose"], r["target"])["success"]
 
 
 @pytest.mark.parametrize(
     "requested,bounds",
-    [(0.15,(.08,.16)),(.23,(.12,.23)),(.60,(.45,.89))],
+    [(0.15, (0.08, 0.16)), (0.23, (0.12, 0.23)), (0.60, (0.45, 0.89))],
 )
 def test_response_and_drift(requested, bounds):
     for seed in range(12):
         measured, drift, lateral = response(
             {"type": "forward", "magnitude": requested}, np.random.default_rng(seed)
         )
-        assert bounds[0] <= measured <= bounds[1] and 2 <= math.degrees(drift)*.60/requested <= 6 and lateral == 0
+        assert (
+            bounds[0] <= measured <= bounds[1]
+            and 2 <= math.degrees(drift) * 0.60 / requested <= 6
+            and lateral == 0
+        )
         for way, sign in (("left", 1), ("right", -1)):
             measured, sgn, sideways = response(
                 dict(type="turn", direction=way, magnitude=math.radians(30)), np.random.default_rng(seed)
             )
-            assert 26 <= math.degrees(measured) <= 34 and sgn == sign and abs(sideways)<=.12
+            assert 26 <= math.degrees(measured) <= 34 and sgn == sign and abs(sideways) <= 0.12
 
 
 def test_heading_head_distance_and_wrong_neighbor():
@@ -140,7 +146,7 @@ def test_real_executor_dispatch_and_settling_keep_the_v2_contract():
             return floor_scan()
 
         def clearance(self):
-            return .16
+            return 0.16
 
     room = Room([0, 0, 0])
     clock = SimClock(room)
@@ -151,7 +157,11 @@ def test_real_executor_dispatch_and_settling_keep_the_v2_contract():
     )
     events = []
     ex = KitchenExecutor(
-        cap, {"motion_seed": 7, "id": "E1","motion":"observed"}, clock, SceneGuards(room, clock, 7, False), events.append
+        cap,
+        {"motion_seed": 7, "id": "E1", "motion": "observed"},
+        clock,
+        SceneGuards(room, clock, 7, False),
+        events.append,
     )
     ex.arm(grant_for(ex))
     ex.observe(observation(ex, 1, angle=0))
@@ -163,7 +173,8 @@ def test_real_executor_dispatch_and_settling_keep_the_v2_contract():
         math.hypot(*room.pose[:2]), abs=0.002
     )
     assert 0 < math.degrees(room.pose[2]) <= 6
-    assert len(clock.history) >= 5
+    assert clock() >= ex.grant["issued"] + 4.0
+    assert len(clock.history) >= 17
 
 
 @pytest.mark.skipif(
@@ -177,10 +188,10 @@ def test_real_kitchen_rays_camera_and_native_archive(tmp_path):
             room.place(r["pose"])
             assert not room.overlaps()
         # Independent reachability control from a centered start, using only scene geometry.
-        for x in np.linspace(-.5,1.2,45):
-            room.place([x,0,0])
+        for x in np.linspace(-0.5, 1.2, 45):
+            room.place([x, 0, 0])
             assert not room.overlaps()
-        assert score(room.pose,"dishwasher")["success"]
+        assert score(room.pose, "dishwasher")["success"]
         room.place([-0.5, 0, 0])
         clock = SimClock(room)
         guards = SceneGuards(room, clock, 1, False)
@@ -201,14 +212,17 @@ def test_real_kitchen_rays_camera_and_native_archive(tmp_path):
         assert pre.metadata["source"]["rectified"] is False and pre.metadata["view"]["rectified"] is True
 
         # Positive body yaw moves a previously central vertical edge to the right.
-        room.place([-.5,0,.10])
-        next_view=room.prepare(room.render(),clock()).image
+        room.place([-0.5, 0, 0.10])
+        next_view = room.prepare(room.render(), clock()).image
         import cv2
-        before_gray=cv2.cvtColor(pre.image,cv2.COLOR_RGB2GRAY)
-        after_gray=cv2.cvtColor(next_view,cv2.COLOR_RGB2GRAY)
-        corr=cv2.matchTemplate(after_gray[240:470],before_gray[270:425,475:735],cv2.TM_CCOEFF_NORMED)
+
+        before_gray = cv2.cvtColor(pre.image, cv2.COLOR_RGB2GRAY)
+        after_gray = cv2.cvtColor(next_view, cv2.COLOR_RGB2GRAY)
+        corr = cv2.matchTemplate(
+            after_gray[240:470], before_gray[270:425, 475:735], cv2.TM_CCOEFF_NORMED
+        )
         assert cv2.minMaxLoc(corr)[3][0] > 475 + 30
-        room.place([-.5,0,0])
+        room.place([-0.5, 0, 0])
         store = Archive(tmp_path, room)
         clock.advance(2)
         grant = dict(instruction="Go to the dishwasher and stop.", clock_epoch="kitchen_sim")
@@ -309,43 +323,47 @@ def test_archive_reaudit_rejects_replaced_native_view(tmp_path):
 
 
 def test_approximate_arrival_does_not_credit_fridge_or_facing_away():
-    assert arrival([.99,0,0],"dishwasher")[0]
-    assert not score([.99,0,0],"dishwasher")["success"]
-    assert not arrival([1.30,.70,0],"dishwasher")[0]
-    assert not arrival([1.45,0,math.pi],"dishwasher")[0]
+    assert arrival([0.99, 0, 0], "dishwasher")[0]
+    assert not score([0.99, 0, 0], "dishwasher")["success"]
+    assert not arrival([1.30, 0.70, 0], "dishwasher")[0]
+    assert not arrival([1.45, 0, math.pi], "dishwasher")[0]
 
 
 def test_partial_scan_is_causal_and_does_not_create_coverage():
     from go2_mujoco.episode import partial_scan
-    pts=floor_scan()
-    a=partial_scan(pts,np.random.default_rng(2))
-    assert 0<len(a)<len(pts)
-    assert np.array_equal(a,partial_scan(pts,np.random.default_rng(2)))
-    assert partial_scan(pts[:0],np.random.default_rng(2)).shape==(0,3)
-    clock=SimClock(PoseOnly([0,0,0]))
-    clock.advance(1,[1,0,0])
-    assert clock.pose_at(100.5)==pytest.approx([.5,0,0])
+
+    pts = floor_scan()
+    a = partial_scan(pts, np.random.default_rng(2))
+    assert 0 < len(a) < len(pts)
+    assert np.array_equal(a, partial_scan(pts, np.random.default_rng(2)))
+    assert partial_scan(pts[:0], np.random.default_rng(2)).shape == (0, 3)
+    clock = SimClock(PoseOnly([0, 0, 0]))
+    clock.advance(1, [1, 0, 0])
+    assert clock.pose_at(100.5) == pytest.approx([0.5, 0, 0])
 
 
 def test_parity_refuses_wrong_revision_and_untracked_source(monkeypatch):
     from go2_mujoco import design
-    with pytest.raises(ValueError,match="undeclared"):
-        design.parity(ROOT,"0"*40,"0"*40)
-    def files(root,*args):
-        if args[0]=="rev-parse":
+
+    with pytest.raises(ValueError, match="undeclared"):
+        design.parity(ROOT, "0" * 40, "0" * 40)
+
+    def files(root, *args):
+        if args[0] == "rev-parse":
             return design.CURRENT.encode()
-        if args[0]=="status":
+        if args[0] == "status":
             return b"?? altered_source.py"
         raise AssertionError(args)
-    monkeypatch.setattr(design,"git",files)
-    with pytest.raises(ValueError,match="dirty tree"):
-        design.parity(ROOT,design.CURRENT,design.CURRENT)
+
+    monkeypatch.setattr(design, "git", files)
+    with pytest.raises(ValueError, match="dirty tree"):
+        design.parity(ROOT, design.CURRENT, design.CURRENT)
 
 
 def test_projected_search_side_and_paired_environment():
-    new,old=matrix("current10"),matrix("legacy10")
-    assert new==old and all(c["max_moves"]==10 for c in old)
-    assert {c["search_side"] for c in new if c["condition"]=="C"}=={"right"}
-    for arm,key in (("ideal","lidar"),("flat","appearance"),("original","motion")):
-        for base,c in zip(matrix("primary"),matrix(arm)):
-            assert [k for k in c if base[k]!=c[k]]==[key]
+    new, old = matrix("current10"), matrix("legacy10")
+    assert new == old and all(c["max_moves"] == 10 for c in old)
+    assert {c["search_side"] for c in new if c["condition"] == "C"} == {"right"}
+    for arm, key in (("ideal", "lidar"), ("flat", "appearance"), ("original", "motion")):
+        for base, c in zip(matrix("primary"), matrix(arm)):
+            assert [k for k in c if base[k] != c[k]] == [key]

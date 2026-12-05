@@ -98,7 +98,12 @@ def serve(calibration, appearance):
             ).encode()
         )
         stream.flush()
-        ops = {"raw_rgb": room.render, "point_cloud": room.points, "overlaps": room.overlaps, "clearance": room.clearance}
+        ops = {
+            "raw_rgb": room.render,
+            "point_cloud": room.points,
+            "overlaps": room.overlaps,
+            "clearance": room.clearance,
+        }
         for line in sys.stdin.buffer:
             kind, pose = json.loads(line)
             room.place(pose)

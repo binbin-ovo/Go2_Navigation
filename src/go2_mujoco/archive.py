@@ -1,10 +1,13 @@
 """Recheck the exact native model inputs, outputs, and geometric scores on disk."""
+
 import json
 from pathlib import Path
 from go2_perception.vln.episodes import file_sha256
 from .scene import score
+
 ROOT = Path(__file__).resolve().parents[2]
 CALIBRATION = ROOT / "configs/go2_front_camera_calibration.yaml"
+
 
 def verify_archives(out, spec):
     """Recheck the published metric and native evidence without a renderer or model."""

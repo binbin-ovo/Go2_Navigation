@@ -47,25 +47,25 @@ def response(action, rng, condition="observed"):
         return distance, drift, 0.0
     requested = action["magnitude"]
     if action["type"] == "forward":
-        if not 0 < requested <= .60 + 1e-9:
+        if not 0 < requested <= 0.60 + 1e-9:
             raise ValueError("unsupported forward request")
-        knots = [0, .15, .23, .60]
-        low = np.interp(requested, knots, [0,.08,.12,.45])
-        high = np.interp(requested, knots, [0,.16,.23,.89])
-        return rng.uniform(low, high), math.radians(rng.uniform(2,6)) * requested/.60, 0.0
+        knots = [0, 0.15, 0.23, 0.60]
+        low = np.interp(requested, knots, [0, 0.08, 0.12, 0.45])
+        high = np.interp(requested, knots, [0, 0.16, 0.23, 0.89])
+        return rng.uniform(low, high), math.radians(rng.uniform(2, 6)) * requested / 0.60, 0.0
     length, sign = legacy_response(action, rng)
-    limit = .12 if sign < 0 else .07
-    return length, sign, rng.uniform(-limit,limit) * requested/math.radians(30)
+    limit = 0.12 if sign < 0 else 0.07
+    return length, sign, rng.uniform(-limit, limit) * requested / math.radians(30)
 
 
 def partial_scan(points, rng):
-    angles = np.degrees(np.arctan2(points[:,1], points[:,0]))
-    center = rng.uniform(-150,150)
-    keep = (np.abs(angles-center)>8) & (rng.random(len(points))>.22)
-    if rng.random() < .25:
-        keep &= ~((np.abs(angles)<12) & (points[:,2]>-.2) & (rng.random(len(points))<.87))
+    angles = np.degrees(np.arctan2(points[:, 1], points[:, 0]))
+    center = rng.uniform(-150, 150)
+    keep = (np.abs(angles - center) > 8) & (rng.random(len(points)) > 0.22)
+    if rng.random() < 0.25:
+        keep &= ~((np.abs(angles) < 12) & (points[:, 2] > -0.2) & (rng.random(len(points)) < 0.87))
     selected = points[keep].copy()
-    selected += rng.normal(0,.004,selected.shape)
+    selected += rng.normal(0, 0.004, selected.shape)
     return selected
 
 
@@ -98,8 +98,8 @@ class SceneGuards(FakeGuards):
         self.x, self.y, self.yaw = map(float, self.room.pose)
         snap["pose"].update(x_m=self.x, y_m=self.y, yaw_rad=self.yaw)
         now = self.clock()
-        tick = math.floor((now - .05 + 1e-8)*10) if self.noise else 0
-        scanned = tick/10 if self.noise else now
+        tick = math.floor((now - 0.05 + 1e-8) * 10) if self.noise else 0
+        scanned = tick / 10 if self.noise else now
         pose = self.room.pose.copy()
         then = self.clock.pose_at(scanned) if self.noise else pose
         key = (tuple(pose), tick)
@@ -114,11 +114,22 @@ class SceneGuards(FakeGuards):
             extra = 0
             if self.noise:
                 from supervised_guards import to_current_base
-                points = to_current_base(partial_scan(points,rng), then, pose)
-                extra = int(rng.integers(3,8)) if rng.random()<.15 else 0
+
+                points = to_current_base(partial_scan(points, rng), then, pose)
+                extra = int(rng.integers(3, 8)) if rng.random() < 0.15 else 0
             clear, disc, detail = scan_geometry(points, extra)
-            self.cached = (key, clear, disc, {**detail,"added_returns":extra,"ray_hits":count,
-                          "retained_points":len(points),"sensor_condition":"partial" if self.noise else "ideal"})
+            self.cached = (
+                key,
+                clear,
+                disc,
+                {
+                    **detail,
+                    "added_returns": extra,
+                    "ray_hits": count,
+                    "retained_points": len(points),
+                    "sensor_condition": "partial" if self.noise else "ideal",
+                },
+            )
         _, clear, disc, self.detail = self.cached
         geo = snap["geometry"]
         geo["monotonic_s"] = scanned
@@ -141,7 +152,7 @@ class SimClock:
     def __init__(self, room):
         self.room, self.now, self.next = room, 100.0, 100.0
         self.history = []
-        self.knots = [(self.now,room.pose.copy())]
+        self.knots = [(self.now, room.pose.copy())]
         self.knot_times = [self.now]
         self.advance(0)
 
@@ -162,18 +173,18 @@ class SimClock:
             self.room.place(destination)
         self.now = end
         if end > self.knot_times[-1]:
-            self.knots.append((end,self.room.pose.copy()))
+            self.knots.append((end, self.room.pose.copy()))
             self.knot_times.append(end)
 
     def pose_at(self, stamp):
         j = bisect_right(self.knot_times, stamp)
         if j == 0 or j == len(self.knots):
             return self.knots[0 if j == 0 else -1][1].copy()
-        t,a = self.knots[j-1]
-        u,b = self.knots[j]
-        delta=b-a
-        delta[2]=wrap(delta[2])
-        return a+delta*((stamp-t)/(u-t))
+        t, a = self.knots[j - 1]
+        u, b = self.knots[j]
+        delta = b - a
+        delta[2] = wrap(delta[2])
+        return a + delta * ((stamp - t) / (u - t))
 
     def next_view(self):
         self.advance(self.next - self.now)
@@ -197,7 +208,7 @@ class KitchenExecutor(EpisodeExecutor):
 
     def _fake_motion(self, action, result, *, area_guard):
         clock, room = self.sim, self.sim.room
-        rng = np.random.default_rng([self.case["motion_seed"],len(self.attempts)])
+        rng = np.random.default_rng([self.case["motion_seed"], len(self.attempts)])
         target, drift, lateral = response(action, rng, self.case["motion"])
         start = room.pose.copy()
         min_clearance, nominal_ticks, contact = None, 0, False
@@ -228,17 +239,24 @@ class KitchenExecutor(EpisodeExecutor):
                     pose[2] = wrap(pose[2] + dyaw)
                 else:
                     pose[2] = wrap(pose[2] + drift * increment)
-                    pose[:2] += lateral * (increment/target) * np.array([-math.sin(start[2]),math.cos(start[2])])
+                    pose[:2] += (
+                        lateral
+                        * (increment / target)
+                        * np.array([-math.sin(start[2]), math.cos(start[2])])
+                    )
                 old = room.pose.copy()
-                delta = pose-old
+                delta = pose - old
                 delta[2] = wrap(delta[2])
-                divisions = max(1, math.ceil(np.linalg.norm(delta[:2])/.015),
-                                math.ceil(abs(delta[2])/math.radians(2)))
+                divisions = max(
+                    1,
+                    math.ceil(np.linalg.norm(delta[:2]) / 0.015),
+                    math.ceil(abs(delta[2]) / math.radians(2)),
+                )
                 try:
-                    for fraction in np.linspace(0,1,divisions+1):
-                        room.place(old+fraction*delta)
+                    for fraction in np.linspace(0, 1, divisions + 1):
+                        room.place(old + fraction * delta)
                         space = room.clearance()
-                        min_clearance = space if min_clearance is None else min(min_clearance,space)
+                        min_clearance = space if min_clearance is None else min(min_clearance, space)
                         if space < 0:
                             contact = True
                             raise Hold("simulation_swept_proxy_obstructed")
@@ -267,9 +285,16 @@ class KitchenExecutor(EpisodeExecutor):
                 raise RuntimeError("simulation moved while settling")
             result["stop_send_statuses"].append(0)
         result["release_rpc_code"] = 0
-        if (action["type"]=="turn" and termination=="synthetic_feedback_trigger"
-                and math.dist(start[:2], room.pose[:2]) > action["segment"]["translation_budget_m"]):
-            termination, reason = "settled_turn_outside_translation_budget","settled_turn_outside_translation_budget"
+        # A stationary proxy satisfies the live monitor's 3.0 s elapsed / 2.5 s still
+        # condition at its earliest possible release check. All frames stay on the causal grid.
+        clock.advance(3.0)
+        if (
+            action["type"] == "turn"
+            and math.dist(start[:2], room.pose[:2]) > action["segment"]["translation_budget_m"]
+        ):
+            termination = "settled_turn_outside_translation_budget"
+            if reason == "kinematic_step_settled":
+                reason = termination
         measured = measure_outcome(
             action, progress, progress, progress, termination=termination, stop_verified=True
         )
@@ -288,10 +313,17 @@ class KitchenExecutor(EpisodeExecutor):
         result["events"].append(
             dict(
                 synthetic=True,
-                sampled_response=target, lateral_response_m=lateral, nominal_guard_pass_ticks=nominal_ticks,
-                minimum_swept_surface_gap_m=min_clearance, swept_collision_rejected=contact,
-                nominal_turn_cleared_but_drift_risk=bool(action["type"]=="turn" and nominal_ticks
-                         and min_clearance is not None and min_clearance <= .12 + .45*math.radians(1)),
+                sampled_response=target,
+                lateral_response_m=lateral,
+                nominal_guard_pass_ticks=nominal_ticks,
+                minimum_swept_surface_gap_m=min_clearance,
+                swept_collision_rejected=contact,
+                nominal_turn_cleared_but_drift_risk=bool(
+                    action["type"] == "turn"
+                    and nominal_ticks
+                    and min_clearance is not None
+                    and min_clearance <= 0.12 + 0.45 * math.radians(1)
+                ),
                 drift_or_turn_sign=drift,
                 pose=room.pose.tolist(),
             )
@@ -451,9 +483,11 @@ def run_episode(case, room, root, worker, fixture):
 def _episode(case, room, root, worker, fixture, clock, wall):
     store = Archive(root, room)
     cap = effective_mock_capability(deepcopy(fixture["capability"]))
-    settings = json.loads((Path(__file__).resolve().parents[2]/"configs/mujoco_episode_parameters.json").read_text())
+    settings = json.loads(
+        (Path(__file__).resolve().parents[2] / "configs/mujoco_episode_parameters.json").read_text()
+    )
     cap.update(settings)
-    guards = SceneGuards(room, clock, case["motion_seed"], case["lidar"]=="partial")
+    guards = SceneGuards(room, clock, case["motion_seed"], case["lidar"] == "partial")
     ex = KitchenExecutor(cap, case, clock, guards, store.events.append)
     grant = dict(
         schema=SCHEMA,
@@ -498,10 +532,11 @@ def _episode(case, room, root, worker, fixture, clock, wall):
     rows = []
     # The production standing-clearance sampler gates collection on a live sensor. Give only this
     # reader that interface. It has no command method. The executor stays synthetic throughout.
-    idle_sensor = SimpleNamespace(live=True, guards=guards, grant=grant, outcome=None,
-                                  clearances=getattr(ex,"clearances",None))
+    idle_sensor = SimpleNamespace(
+        live=True, guards=guards, grant=grant, outcome=None, clearances=getattr(ex, "clearances", None)
+    )
     while not ex.outcome:
-        clock.advance(.2)  # wait for a scan acquired after the most recent settle
+        clock.advance(0.2)  # wait for a scan acquired after the most recent settle
         clock.next_view()
         ex.tick()
         if ex.outcome:
@@ -511,6 +546,7 @@ def _episode(case, room, root, worker, fixture, clock, wall):
             raise RuntimeError("executor decision limit exceeded")
         req = store.request(case, grant, clock, seq)
         port.capture_guard, port.capture_stamp = guards.snapshot(), clock()
+        capture_detail = deepcopy(guards.detail)
         start = monotonic()
         worker.submit(req, start)
         reply = wait_for_worker(worker)
@@ -557,7 +593,7 @@ def _episode(case, room, root, worker, fixture, clock, wall):
         app.predictions[pred["prediction_id"]] = pred
         # The common decision latency is virtual; measured model wall time is archived separately.
         for _ in range(35):
-            clock.advance(.05)
+            clock.advance(0.05)
             if idle_sensor.clearances is not None:
                 five_move.EpisodeExecutor.record_clearance(idle_sensor)
         ui.submit_prediction(pred)
@@ -580,8 +616,12 @@ def _episode(case, room, root, worker, fixture, clock, wall):
                     else None
                 ),
                 capture_guard=port.capture_guard,
-                anchors=list(getattr(ex,"anchors",[])), anchor_views=getattr(five_move,"ANCHOR_VIEWS",None),
-                tracked_views=ex.tracked, mode_after=ex.mode, own_reference_sha256=(ui.ref or {}).get("sha256"),
+                anchors=list(getattr(ex, "anchors", [])),
+                anchor_views=getattr(five_move, "ANCHOR_VIEWS", None),
+                capture_scan_detail=capture_detail,
+                tracked_views=ex.tracked,
+                mode_after=ex.mode,
+                own_reference_sha256=(ui.ref or {}).get("sha256"),
                 state_after=ex.state,
                 reason_after=ex.reason,
             )

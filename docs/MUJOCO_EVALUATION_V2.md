@@ -15,3 +15,8 @@ The response envelopes interpolate the December 5 observed forward ranges. Simul
 Partial LiDAR uses 10 Hz ray casts, 50–150 ms scan age, reprojection through the acquisition pose, a missing 16° sector, 22% point dropout, intermittent frontal dropout, 4 mm coordinate noise and occasional small side clusters. Ideal scans are instantaneous using the same rays. Unseen sectors and distances beyond 4 m are unobserved. Both feed the checked-out production ground/clearance/swept-disc implementation. Clearance memory samples while the proxy stands still. Each prediction consumes 1.75 virtual seconds at rest in every arm. Measured model latency is recorded separately. The 360-second limit uses simulation time.
 
 All claims refer to one synthetic kitchen. Its procedural steel, plank floor, cabinets, bin, chair and countertop details approximate the measured camera views. No private image is used as a texture. Native reflections, clutter, actual traffic, contact and safety behavior cannot be inferred from this experiment.
+
+
+### Scored freeze
+
+A technical smoke and an interrupted preliminary arm remain in the private directory `dishwasher-20261205-v2`. Source inspection showed that the proxy omitted the physical actuator's post-release observation interval. The scored matrix starts from scratch under a new run name. The proxy models the first eligible verification for a stationary body, 3.0 s after release, after its 1.0 s settling period. A verified turn ending beyond its translation budget reports the settled drift termination while retaining any earlier guard reason. Every arm uses these identical actuator semantics. No scene, seed, distribution, threshold or policy was changed in response to preliminary outcomes.
