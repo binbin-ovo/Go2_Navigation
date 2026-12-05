@@ -278,10 +278,13 @@ class EpisodeExecutor(Executor):
         geo, pose = proposal["identity"]["geometry"], proposal["identity"]["pose"]
         if not geo.get("available") or geo.get("forward_clear_m", math.inf) >= ANCHOR_MAX_CLEAR_M:
             return
-        if abs(image_bearing(proposal["point_fraction"], evidence["camera"], self.cap["mapping"])) > ANCHOR_BEARING_RAD:
+        bearing = image_bearing(proposal["point_fraction"], evidence["camera"], self.cap["mapping"])
+        if abs(bearing) > ANCHOR_BEARING_RAD:
             return
-        d = geo["forward_clear_m"] + CLEARANCE_TO_BASE_M
-        self.anchors.append((pose["x_m"] + d * math.cos(pose["yaw_rad"]), pose["y_m"] + d * math.sin(pose["yaw_rad"])))
+        # Along the marked direction, not the body axis: a straight-ahead anchor pulled the robot
+        # to the fridge beside a dishwasher marked 6 deg right (2026-12-05 OQcLAd).
+        d, heading = geo["forward_clear_m"] + CLEARANCE_TO_BASE_M, pose["yaw_rad"] + bearing
+        self.anchors.append((pose["x_m"] + d * math.cos(heading), pose["y_m"] + d * math.sin(heading)))
 
     def anchor_plan(self, proposal):
         """(remaining travel, bearing) to the remembered target, or None when it is not ahead."""
