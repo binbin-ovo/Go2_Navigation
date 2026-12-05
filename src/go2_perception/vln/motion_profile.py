@@ -21,12 +21,13 @@ RESPONSE = {
     "right": tuple(map(math.radians, (4, 8, 6, 2))),
     "left": tuple(map(math.radians, (10, 12, 6, 2))),
 }
-# Admission floors only separate a command from noise: no minimum step or turn size
-# (2026-12-04 operator request; stove run 1Gep0s refused a centred 0.28 m native path).
-# A turn must exceed straight_yaw_rad (0.10 rad), below which a path counts as straight.
+# Admission floors only keep the stop trigger (magnitude - lead) positive: no other minimum
+# step or turn size (2026-12-04 operator request; stove run 1Gep0s refused a centred 0.28 m
+# native path). 5 cm / 6 deg gave a negative trigger the controller refused (stove SFgTxH).
 # Speed, the 0.60 m / 30 deg caps, LiDAR clearance and the area radius still bound every move.
-MIN_FORWARD = 0.05
-MIN_TURN = math.radians(6)
+MIN_FORWARD = 0.15  # forward lead 0.10 m
+MIN_TURN = math.radians(12)  # left lead 10 deg
+assert all(m > RESPONSE[d][0] for m, d in ((MIN_FORWARD, "forward"), (MIN_TURN, "left"), (MIN_TURN, "right")))
 TURN_DRIFT_M = 0.10  # observed up to .07 m in the cited control tests
 # Farthest body point while spinning in place: head 0.40 m ahead of base_link (guard FRONT_M),
 # legs about 0.20 m to each side, hypot = 0.447 m. The disc adds the drift allowance once.

@@ -1032,3 +1032,11 @@ def test_model_stop_on_an_unconfirmed_centred_mark_with_room_is_identified_again
     assert ex.state == state
     if state == "TERMINAL":
         assert ex.outcome == "MODEL_STOPPED_ARRIVAL_UNVERIFIED"
+
+
+def test_smallest_step_and_turn_keep_a_positive_stop_trigger():
+    from go2_perception.navigation import primitive
+    from go2_perception.vln.motion_profile import LIMITS, MIN_FORWARD, MIN_TURN
+    cap = {"limits": dict(LIMITS)}
+    for direction, magnitude in (("forward", MIN_FORWARD), ("left", MIN_TURN), ("right", MIN_TURN)):
+        assert primitive(cap, direction, magnitude, "test")["segment"]["stop_trigger"] > 0
