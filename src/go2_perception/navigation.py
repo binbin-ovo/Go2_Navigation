@@ -463,6 +463,9 @@ def final_step(cap):
 ANCHOR_STANDOFF_M = 0.30  # goal: head this far from the remembered target front
 ANCHOR_RESERVE_M = 0.10  # LiDAR clearance kept beyond the expected travel
 ANCHOR_NOISE_M = 0.05  # corridor readings move a few cm between planning and dispatch (2026-12-05 OQcLAd)
+# Short steps barely overshoot (0.20 m requests travelled 0.19-0.23 m) while 0.60 m requests travel
+# 0.7-0.83 m; the episode ratio from long steps left the head 0.45 m away (2026-12-05 FUjZoG).
+SHORT_TRAVEL_M, SHORT_STEP_RATIO = 0.30, 1.15
 ANCHOR_ARRIVE_M = 0.08  # remaining travel counted as arrived
 FORWARD_RATIO_PRIOR = 1.2  # travelled / requested: 0.60 m steps travelled 0.64-0.77 m on 2026-12-04
 
@@ -476,6 +479,8 @@ def anchor_step(grant, cap, proposal, remaining, ratio, attempts):
     if not geo.get("available"):
         return None
     travel = min(remaining, geo["forward_clear_m"] - ANCHOR_RESERVE_M - ANCHOR_NOISE_M)
+    if travel <= SHORT_TRAVEL_M:
+        ratio = SHORT_STEP_RATIO
     requested = math.floor(min(FORWARD_CAP, cap["limits"]["forward_m"], travel / ratio) * 100) / 100
     if requested < MIN_FORWARD:
         return None

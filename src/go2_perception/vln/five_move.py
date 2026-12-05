@@ -4,7 +4,7 @@ from copy import deepcopy
 import math
 
 from go2_perception.navigation import (ANCHOR_ARRIVE_M, ANCHOR_STANDOFF_M, FINAL_MIN_CLEAR_M, FORWARD_RATIO_PRIOR,
-                                       MAX_EPISODE_SECONDS, MAX_MOVES, MIN_FORWARD, anchor_step, area_check,
+                                       MAX_EPISODE_SECONDS, MAX_MOVES, MIN_FORWARD, SHORT_STEP_RATIO, anchor_step, area_check,
                                        bounded_number, image_bearing, select_action, supported_ground)
 from .motion_profile import INSPECTED, PROFILE, Hold, wrap
 from .supervised import (
@@ -416,7 +416,7 @@ class EpisodeExecutor(Executor):
                                 prediction_id=ident["prediction_id"])
                 self.selection, self.aligned = selected, True
                 return self.dispatch(p, evidence, selected)
-            if remaining < MIN_FORWARD * ratio + ANCHOR_ARRIVE_M:
+            if remaining < MIN_FORWARD * SHORT_STEP_RATIO + ANCHOR_ARRIVE_M:
                 return self.finish("MODEL_STOPPED_ARRIVAL_UNVERIFIED", "remembered_target_within_step_resolution")
         lost = (not grounded and (was_grounded or self.blind_final) and self.attempts
                 and self.attempts[-1]["direction"] == "forward" and geo.get("available"))
