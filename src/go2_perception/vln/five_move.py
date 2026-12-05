@@ -23,6 +23,7 @@ SCHEMA = "go2-five-move-episode-v1"
 TRACK_HEADING_RAD = math.radians(12)  # close up, sideways motion shifts the bearing ~8 deg per 0.5 m (2026-12-04 2busw8)
 TRACK_TRANSLATION_M = 0.8
 TRACK_MAX = 4  # a plain appliance front gives no features for several close views (2026-12-04 X5q1da)
+STOP_REVIEW_MAX = 2  # per episode
 # Clear corridor below which no approach step fits, not even the short final step
 # (navigation.FINAL_MIN_CLEAR_M). 0.60 m stopped the robot about 0.7 m from the target (2026-12-04 XMR9C4).
 ARRIVAL_CLEARANCE_M = FINAL_MIN_CLEAR_M
@@ -80,6 +81,7 @@ class EpisodeExecutor(Executor):
         self.target_xy, self.tracked = None, 0
         self.was_grounded = False  # the previous accepted view showed the verified target
         self.blind_final = False  # the last move was the final step after the target filled the view
+        self.stop_reviews = 0  # model STOPs on an unconfirmed centred mark sent back to identification
         self.attempts, self.views, self.predictions, self.observations = [], [], set(), set()
         self.found, self.aligned = False, False
         self.after = 0.0
@@ -358,6 +360,15 @@ class EpisodeExecutor(Executor):
             # another: the robot stands at it (2026-12-04 aplYl6 turned away searching instead).
             return self.finish("MODEL_STOPPED_ARRIVAL_UNVERIFIED", "target_left_view_at_stopping_distance")
         self.blind_final = False
+        if (p["native_stop"] and evidence["status"] == "needs_identification" and self.stop_premature(p)
+                and self.stop_reviews < STOP_REVIEW_MAX and p["point_fraction"] is not None
+                and abs(image_bearing(p["point_fraction"], evidence["camera"], self.cap["mapping"]))
+                <= math.radians(self.grant["alignment_deg"])):
+            # The model stopped on its centred mark that features did not confirm on this view, with
+            # room ahead: identify it again rather than end short (2026-12-04 stove vYKdMy at 0.55 m
+            # and JzSUTa at 0.94 m clear). The next view's STOP is then judged on a verified target.
+            self.stop_reviews += 1
+            p = dict(p, native_stop=False)
         if p["native_stop"]:
             if not (grounded and self.stop_premature(p)):
                 return self.finish("MODEL_STOPPED_ARRIVAL_UNVERIFIED", "native_stop")

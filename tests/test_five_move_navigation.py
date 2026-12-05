@@ -1020,3 +1020,15 @@ def test_target_that_filled_the_view_gets_the_final_step_not_a_search(clear, exp
     assert picked["action"]["direction"] == expected
     if expected == "forward":
         assert picked["reason"] == "final_step_after_target_filled_view" and picked["action"]["magnitude"] == 0.20
+
+
+@pytest.mark.parametrize("clear, state", [(0.94, "IDENTIFYING"), (0.30, "TERMINAL")])
+def test_model_stop_on_an_unconfirmed_centred_mark_with_room_is_identified_again(clear, state):
+    ex, _ = episode()
+    msg = observation(ex, 1, angle=0.0, stop=True, status="needs_identification")
+    msg["evidence"]["method"] = "unverified_native_mark"
+    msg["proposal"]["identity"]["geometry"]["forward_clear_m"] = clear
+    ex.observe(msg)
+    assert ex.state == state
+    if state == "TERMINAL":
+        assert ex.outcome == "MODEL_STOPPED_ARRIVAL_UNVERIFIED"
