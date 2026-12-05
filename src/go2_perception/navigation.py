@@ -1,6 +1,7 @@
 """Plan one supervised episode primitive in the observed body frame. Pure Python, metres/radians."""
 
 import math
+import os
 import re
 
 
@@ -273,6 +274,11 @@ def select_action(grant, cap, proposal, evidence, views, attempts, was_aligned, 
         and recent_search[-1]["direction"] in ("left", "right")
     ):
         preferred = recent_search[-1]["direction"]
+    side = os.environ.get("GO2_SEARCH_SIDE")
+    if side in ("left", "right") and target_heading is None:
+        # Operator's choice of sweep direction before any verified sighting (2026-12-05 dkLzK0:
+        # a left sweep from behind passed the stove wall first and its panel was taken for the dishwasher).
+        preferred = side
     opposite = "right" if preferred == "left" else "left"
     choices = [preferred, opposite, "forward"]
     if (

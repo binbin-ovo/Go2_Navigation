@@ -29,6 +29,7 @@ TRACK_TRANSLATION_M = 0.8
 TRACK_MAX = 4  # a plain appliance front gives no features for several close views (2026-12-04 X5q1da)
 STOP_REVIEW_MAX = 2  # per episode
 ANCHOR_LIDAR_RANGE_M = 1.0
+ANCHOR_PATH_SLACK_M = 0.30
 # A steel appliance front drops out of the scan for seconds at a time and the reading jumps about
 # 0.17 m farther (2026-12-05 lnl5yN stood still reading 0.22 and 0.39 m in turn). The nearest
 # reading over this window is the one to plan on; a dropout is not free space.
@@ -300,6 +301,13 @@ class EpisodeExecutor(Executor):
             return
         bearing = image_bearing(proposal["point_fraction"], evidence["camera"], self.cap["mapping"])
         if abs(bearing) > ANCHOR_BEARING_RAD:
+            return
+        rows = proposal.get("waypoints") or []
+        if rows and math.hypot(rows[-1][0], rows[-1][1]) > (
+                geo["forward_clear_m"] + CLEARANCE_TO_BASE_M + ANCHOR_PATH_SLACK_M):
+            # The model's path runs well past the nearest corridor return: that return is something
+            # in the way, not the target (2026-12-05 dkLzK0 "arrived" at a trash bin 0.35 m ahead
+            # while its mark was on a cabinet 2 m away).
             return
         # Along the marked direction, not the body axis: a straight-ahead anchor pulled the robot
         # to the fridge beside a dishwasher marked 6 deg right (2026-12-05 OQcLAd).
