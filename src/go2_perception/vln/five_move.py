@@ -26,6 +26,7 @@ TRACK_HEADING_RAD = math.radians(12)  # close up, sideways motion shifts the bea
 TRACK_TRANSLATION_M = 0.8
 TRACK_MAX = 4  # a plain appliance front gives no features for several close views (2026-12-04 X5q1da)
 STOP_REVIEW_MAX = 2  # per episode
+ANCHOR_FACE_RAD = math.radians(7)  # a minimum 12 deg turn lands about 10 deg
 ANCHOR_TURN_MAX = 3  # per episode: turns back toward the remembered target
 PRESEND_REFUSAL_MAX = 2  # per episode: steps refused on clearance before any command was sent
 # Target memory: a verified, nearly centred sighting places the target front at forward_clear_m
@@ -411,6 +412,21 @@ class EpisodeExecutor(Executor):
             # Facing the remembered target: size the step from its odometry position and this
             # episode's measured overshoot, whatever the model marks or stops on now.
             remaining, bearing = plan
+            if (abs(bearing) > ANCHOR_FACE_RAD and self.anchor_turns < ANCHOR_TURN_MAX
+                    and len(self.attempts) < self.grant["max_moves"]):
+                # Forward steps drift a few degrees left each; square up to the remembered target
+                # before stepping or stopping (2026-12-05 iuSe9e stopped 11 deg off, facing the
+                # fridge beside the dishwasher).
+                try:
+                    selected = anchor_turn(self.grant, self.cap, p, bearing, len(self.attempts))
+                except Hold:
+                    selected = None
+                if selected is not None:
+                    self.anchor_turns += 1
+                    self.mode, self.blind_final = "APPROACH", False
+                    selected.update(remaining_m=remaining, prediction_id=ident["prediction_id"])
+                    self.selection, self.aligned = selected, False
+                    return self.dispatch(p, evidence, selected)
             if remaining <= ANCHOR_ARRIVE_M:
                 return self.finish("MODEL_STOPPED_ARRIVAL_UNVERIFIED", "remembered_target_position_reached")
             if len(self.attempts) >= self.grant["max_moves"]:
