@@ -25,3 +25,6 @@ data/annotations/
 data/public/
 *.pth
 .venv-forecast/
+
+# Offline model inputs, private physical comparisons and per-episode MuJoCo archives
+/runs/mujoco_parity/

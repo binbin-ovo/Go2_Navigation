@@ -12,7 +12,6 @@ import html
 import json
 import math
 import os
-import sys
 import subprocess
 from pathlib import Path
 from statistics import median
@@ -178,7 +177,11 @@ def analyze_episode(root, room):
         g = d["grounding"] or {}
         anchors = d["anchors"]
         count = d["anchor_views"]
-        anchor = None if not count or not anchors else np.median(anchors[-count:], axis=0).tolist()
+        anchor = (
+            None
+            if not count or not anchors
+            else np.sort(anchors[-count:], axis=0)[len(anchors[-count:]) // 2].tolist()
+        )
         row = dict(
             decision=pred["prediction_id"],
             source_s=stamp,
@@ -190,6 +193,7 @@ def analyze_episode(root, room):
             source_size=view["size_wh"],
             native_size=[448, 256],
             native_stop=pred["native_stop"],
+            opos_zero=pred["opos_not_visible"],
             native_output=native["native_output"],
             enrolled=pred["prediction_id"] in enrolled,
             evidence=g.get("method"),
@@ -215,6 +219,9 @@ def analyze_episode(root, room):
             reason=d["reason_after"],
             action=by_prediction.get(pred["prediction_id"]),
             model_s=d["inference_s"],
+            model_memory=native["memory"],
+            timing=native["timing"],
+            scan_detail=d["capture_scan_detail"],
             capture_guard=d["capture_guard"],
         )
         rows.append(row)
@@ -298,6 +305,8 @@ def analyze_episode(root, room):
         symptoms.add("deadline")
     if state["outcome"] == "MOVE_BUDGET_EXHAUSTED":
         symptoms.add("move-budget exhaustion")
+    refusals = {a["prediction_id"]: families(a["reason"]) for a in actions}
+    refusals.setdefault(rows[-1]["decision"], set()).update(families(state["reason"]))
     ended = families(state["reason"])
     if strict["success"]:
         diagnosis = "strict arrival"
@@ -354,8 +363,8 @@ def analyze_episode(root, room):
         inconclusive=ref_fails,
         reenrollments=events["episode_autonomous_reenrollment"],
         memory_episodes=int(any(r["remembered_xy_m"] is not None for r in rows)),
-        area_refusals=sum("inspected area" in families(x) for x in reasons),
-        clearance_refusals=sum("clearance rejection" in families(x) for x in reasons),
+        area_refusals=sum("inspected area" in f for f in refusals.values()),
+        clearance_refusals=sum("clearance rejection" in f for f in refusals.values()),
         near_contact_turns=sum(g <= 0.12 + 0.45 * math.radians(1) for g in centered_gaps),
         realized_path_proximity_turns=hazards,
         swept_collision_rejections=contacts,
@@ -386,7 +395,10 @@ def panel(root, dest, summary, rows, ep):
 
     def scene_map():
         im = np.full((310, 430, 3), 248, np.uint8)
-        xy = lambda x, y: (round(190 + 72 * x), round(145 - 61 * y))
+
+        def xy(x, y):
+            return (round(190 + 72 * x), round(145 - 61 * y))
+
         for name, (x, y, w, d, _) in OBJECTS.items():
             p, q = xy(x, y + w / 2), xy(x + d, y - w / 2)
             cv2.rectangle(im, p, q, (100, 185, 110) if name == "dishwasher" else (204, 207, 209), -1)
@@ -464,6 +476,11 @@ def main():
     p.add_argument("--audit-core", action="store_true", help=argparse.SUPPRESS)
     p.add_argument("--dest", type=Path, help="new private report directory")
     p.add_argument("--arm", choices=ARMS, action="append")
+    p.add_argument(
+        "--append-new-arms",
+        action="store_true",
+        help="add explicitly named, previously unreviewed arms to an existing private report",
+    )
     args = p.parse_args()
     if args.audit_core:
         print(json.dumps(archive_audit(args.run)))
@@ -471,7 +488,13 @@ def main():
     if args.dest is None:
         p.error("--dest must be a fresh private directory")
     arms = args.arm or list(ARMS)
-    args.dest.mkdir(parents=True, exist_ok=False)
+    if args.append_new_arms:
+        if not args.arm or not args.dest.is_dir():
+            p.error("--append-new-arms needs an existing report directory and explicit arms")
+        if len(set(arms)) != len(arms) or any((args.dest / arm).exists() for arm in arms):
+            p.error("a requested arm has already been reviewed")
+    else:
+        args.dest.mkdir(parents=True, exist_ok=False)
     for arm in arms:
         base = args.run / arm
         spec = load(base / "manifest.json")

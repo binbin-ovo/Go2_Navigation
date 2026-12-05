@@ -1,5 +1,12 @@
 # Current navigation application
 
+## December 5 offline navigation benchmark
+
+The simulation feature branch is `codex/mujoco-hardware-parity`. Collection ran at `fbf37859b60e11d9b3c68b04a1677b28133f1938` using hardware policy `c4cbf7b3a79afbe3cef2b321ef9203c116d40e82`. Strict dishwasher arrivals on 20 starts each were 20 ahead, 13 initially left, and 3 facing away with a right sweep. On four identical ten-slot starts per orientation, December 4 scored 1/0/0 and December 5 scored 4/2/0. Fourteen terminal turn refusals cleared on the same stationary scan when only injected side returns were removed. The physical studies used operator judgments across multiple revisions.
+
+The collection revision and detached historical source are available from worktrees under `$GO2_WORKSPACE/code/worktrees/`. All 111 episodes and 917 native decisions passed archive checks. Core regressions recorded 605 passed, 15 skipped, 22 expected failures and 6 non-strict unexpected passes. The native suite passed 15/15. The primary episodes, paired policies, three simulator ablations and per-decision review panels are under `$GO2_WORKSPACE/runs/mujoco_parity/dishwasher-matched-20261205/`. Read the evaluation for metric definitions, exact commands, runtime identities, regression results and the proposed physical measurement. [Benchmark report](MUJOCO_EVALUATION_V2.md) · [December 5 physical evidence](DISHWASHER_SEARCH_EVALUATION_20261205.md)
+
+
 ## Current development — November 19 physical-evidence integration
 
 `codex/physical-evidence-navigation` reproduces 23 raw outputs across six closed physical trials and compares ten saved decisions/conditions with the integrated baseline. The verified closer box passes the existing geometric match thresholds at full rectified resolution. Each of the four original forward SEARCH dispatches holds on its recorded obstructed turn disc. A clean-disc controller diagnostic selects a bounded 20° alignment turn for the 14° target. The website can replay the five-move scanner archives and display both storage limits. Physical adoption awaits a reviewed clean commit, a fresh capability and new hardware evidence. [Results, test counts and reproduction](NOV19_NAVIGATION_EVIDENCE.md)

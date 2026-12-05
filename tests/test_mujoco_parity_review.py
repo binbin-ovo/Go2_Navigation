@@ -36,3 +36,9 @@ def test_native_ray_grid_and_mark_use_the_same_camera():
         assert away["target_samples"] == 0 and away["marked_object"] is None
         with pytest.raises(ValueError, match="native image geometry"):
             evidence.read([0, 0, 0], dict(view, crop_xywh=[0, 0, 800, 600]), [0.5, 0.5])
+
+
+def test_distinguish_no_semantic_mark_from_wrong_surface():
+    assert surface("sky") == "background"
+    assert surface("rear_door") == "background"
+    assert surface("rear_back") == "rear_chair"

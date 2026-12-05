@@ -367,3 +367,65 @@ def test_projected_search_side_and_paired_environment():
     for arm, key in (("ideal", "lidar"), ("flat", "appearance"), ("original", "motion")):
         for base, c in zip(matrix("primary"), matrix(arm)):
             assert [k for k in c if base[k] != c[k]] == [key]
+
+
+def test_parity_refuses_imports_from_another_checkout(tmp_path, monkeypatch):
+    from go2_mujoco import design
+
+    def archived(root, *args):
+        if args[0] == "rev-parse":
+            return design.CURRENT.encode()
+        if args[0] in ("status", "merge-base", "diff"):
+            return b""
+        raise AssertionError(args)
+
+    monkeypatch.setattr(design, "git", archived)
+    with pytest.raises(ValueError, match="wrong imported go2_perception.navigation"):
+        design.parity(tmp_path, design.CURRENT, design.CURRENT)
+
+
+@pytest.mark.parametrize("clearance,expect_contact", [(0.09, False), (-0.002, True)])
+def test_approved_turn_proximity_and_attempted_contact_are_distinct(
+    monkeypatch, clearance, expect_contact
+):
+    class Room(PoseOnly):
+        def points(self):
+            return floor_scan()
+
+        def clearance(self):
+            return clearance
+
+    room = Room([0, 0, 0])
+    clock = SimClock(room)
+    guards = SceneGuards(room, clock, 19, False)
+    cap = effective_mock_capability(
+        json.loads((ROOT / "examples/supervised_navigation/synthetic_cycle.json").read_bytes())[
+            "capability"
+        ]
+    )
+    ex = KitchenExecutor(
+        cap, dict(id="E", motion_seed=19, motion="observed"), clock, guards, lambda e: None
+    )
+    action = primitive(cap, "right", math.radians(30), "simulation")
+    monkeypatch.setattr("go2_mujoco.episode.response", lambda *args: (math.radians(30), -1, 0.12))
+    result = ex._fake_motion(
+        action, dict(events=[], stop_send_statuses=[]), area_guard=lambda s, p: None
+    )
+    measured = result["events"][-1]
+    assert measured["nominal_guard_pass_ticks"] > 0
+    assert measured["nominal_turn_cleared_but_drift_risk"]
+    assert measured["swept_collision_rejected"] is expect_contact
+    if expect_contact:
+        assert result["reason"] == "simulation_swept_proxy_obstructed"
+        assert room.pose == pytest.approx([0, 0, 0])
+    else:
+        assert result["motion_measurement"]["termination"] == "settled_turn_outside_translation_budget"
+        assert room.pose[:2] == pytest.approx([0, 0.12], abs=1e-8)
+
+
+def test_original_motion_ablation_keeps_december_four_response():
+    for request, value in ((0.15, 0.11), (0.30, 0.43)):
+        travel, yaw, lateral = response(
+            {"type": "forward", "magnitude": request}, np.random.default_rng(9), "original"
+        )
+        assert travel == pytest.approx(value) and 4 <= math.degrees(yaw) <= 5 and lateral == 0

@@ -1,5 +1,12 @@
 # Go2 navigation handoff
 
+## MuJoCo hardware-parity handoff, December 5
+
+The simulation feature branch is `codex/mujoco-hardware-parity`. Collection ran at `fbf37859b60e11d9b3c68b04a1677b28133f1938` using hardware policy `c4cbf7b3a79afbe3cef2b321ef9203c116d40e82`. Strict dishwasher arrivals on 20 starts each were 20 ahead, 13 initially left, and 3 facing away with a right sweep. On four identical ten-slot starts per orientation, December 4 scored 1/0/0 and December 5 scored 4/2/0. Fourteen terminal turn refusals cleared on the same stationary scan when only injected side returns were removed. The physical studies used operator judgments across multiple revisions.
+
+The collection revision and detached historical source are available from worktrees under `$GO2_WORKSPACE/code/worktrees/`. All 111 episodes and 917 native decisions passed archive checks. Core regressions recorded 605 passed, 15 skipped, 22 expected failures and 6 non-strict unexpected passes. The native suite passed 15/15. The primary episodes, paired policies, three simulator ablations and per-decision review panels are under `$GO2_WORKSPACE/runs/mujoco_parity/dishwasher-matched-20261205/`. Read the evaluation for metric definitions, exact commands, runtime identities, regression results and the proposed physical measurement. [Benchmark report](MUJOCO_EVALUATION_V2.md) · [December 5 physical evidence](DISHWASHER_SEARCH_EVALUATION_20261205.md)
+
+
 ## Current handoff — physical-evidence policy adopted for hardware, November 20
 
 `code/navigation` runs `hardware/physical-evidence-integration`: Codex's `codex/physical-evidence-navigation` at `e068be19f539faa5bddaac72d71797721d6c7bd3` (a fast-forward of the integrated `d62d936`) plus this record. The guard provider (`hardware/supervised_guards.py`, sha256 `3c0e7c56…19bf`), the motion profile, executor dispatch checks, both bridges and the controller (`code/control` at `6d555d3`) are byte-identical to the November 19 hardware baseline. The boot-specific camera bound (0.140 s at offset −1766856813.961) was unchanged by the integration; on November 22 it was re-measured for a new boot (`b69cfeb`, 0.184 s, guard provider sha256 now `a6254e69…d357`). No robot movement was performed for this integration.
