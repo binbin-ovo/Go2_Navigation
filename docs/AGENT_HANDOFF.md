@@ -1668,3 +1668,11 @@ Stove runs 1-10 (3 success, 2 partial, 5 fail; private table `runs/five_move/eva
 - `a529b68`, `a60a670`: autonomous mode re-enrolls an unconfirmed but still-marked target, with a larger box each time (3 sizes).
 - `8f25c27`: a model STOP on an unconfirmed centred mark with >= 0.40 m clear goes back to identification (max 2).
 - Remembered target position (this commit): each verified sighting within 10 deg of centre and < 2.0 m clear places the target front in odometry (clearance + 0.50 m along the body axis; median of the latest 3). While the robot faces it (within the alignment band), the step is sized so the expected travel (requested x this episode's measured overshoot ratio, prior 1.2) leaves the head 0.30 m from it, with LiDAR required to show that travel + 0.10 m clear. Arrival when <= 0.08 m remains, or when less than one minimum step remains and LiDAR allows none. This removes the 0.55-0.70 m clear dead zone where neither the regular step (which held back 0.55 m) nor the final step fit.
+
+## 2026-12-05 dishwasher search evaluation
+
+Ten counted, filmed runs with the dishwasher out of view at the start: 7 success, 3 fail (5 of 5 from about 60 deg off, 2 of 5 facing away). Runs, the code change behind each failure, the day's changes to the remembered-target approach, and the open weaknesses are in `docs/DISHWASHER_SEARCH_EVALUATION_20261205.md`. Settings to know before the next session:
+- Launch with `--move-budget 20 --alignment-deg 12`; `GO2_SEARCH_SIDE=right|left` sets the sweep direction before any verified sighting (right was used facing away, to keep the stove wall out of the sweep).
+- `SLOW_STEP_MAX = 0` in `five_move.py`: the half-speed final step is off and has never run on the robot.
+- `TURN_REACH_MARGIN_M = 0.03` in `motion_profile.py` (operator request; right turns drifted up to 0.12 m, so an object at the disc edge can be touched). Restore 0.10 for cluttered rooms.
+- Autonomous mode still enrolls whatever the model marks; the white panel-front cabinet beside the stove was taken for the dishwasher three times.
