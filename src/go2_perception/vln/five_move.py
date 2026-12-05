@@ -705,10 +705,14 @@ class EpisodeExecutor(Executor):
         if "episode_action_deadline" in result["reason"] or self.clock() >= g["deadline"]:
             return self.finish("EPISODE_DEADLINE", "episode_or_action_deadline")
         guard_stop = (m.get("stop_verified") and result["status"] == "ended"
-                      and result["reason"].startswith("required_geometry_unavailable_or_insufficient"))
+                      and (result["reason"].startswith(("required_geometry_unavailable_or_insufficient",
+                                                        "observed_turn_disc_unavailable_or_obstructed"))
+                           or m.get("termination") == "settled_turn_outside_translation_budget"))
         # A guard that stops a move and verifies the stop ends that move, not the episode: the next
         # decision re-checks every guard on fresh data (2026-12-04 0KZGrH: a momentary forward-geometry
         # dropout at 0.38 m ended an approach 1.5 m along, with 0.96 m clear once still).
+        # The same holds for a turn stopped by the turn-disc guard and for a completed turn that
+        # drifted past its translation budget (2026-12-05 NPQzXS, cAlDz5: right turns drifted 0.12 m).
         if not guard_stop and m.get("termination") not in ("feedback_trigger", "synthetic_feedback_trigger", "blocked_stall"):
             outcome = (
                 "BLOCKED_OR_NO_USEFUL_ACTION"

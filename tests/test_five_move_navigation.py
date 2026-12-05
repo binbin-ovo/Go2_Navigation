@@ -369,7 +369,8 @@ def test_real_per_action_code_with_fake_route_and_interrupted_geometry(tmp_path)
     reject = next(e for e in result["events"] if e.get("event") == "guard_rejected")
     assert reject["guards"]["geometry"]["observed_turn_disc"]["obstacle_returns"] == 25
     assert reject["nonzero_sends"] == 2 and result["post_release_stationary"]
-    assert ex.outcome == "BLOCKED_OR_NO_USEFUL_ACTION" and not ex.retain_lock
+    # The guard stopped the turn and the stop was verified: the move ends, the episode decides again.
+    assert ex.outcome is None and ex.state == "OBSERVING" and not ex.retain_lock
 
 
 def test_grounding_requires_reidentification_in_the_current_image(tmp_path):
