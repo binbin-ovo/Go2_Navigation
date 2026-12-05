@@ -436,9 +436,12 @@ OVERSHOOT_MARGIN_M = 0.30
 # travelled 0.11 m (aplYl6), 0.31 m travelled 0.43 m (EjHZfq); 0.20 m should travel about 0.2 m,
 # leaving the head about 0.3-0.45 m from the target. The reserve covers 0.2 m of overshoot.
 FINAL_STEP_M = 0.20
+# Path-shape thresholds kept from the former 0.30 m / 20 deg step floors.
+CURVE_TOLERANCE = math.radians(10)
+STRAIGHT_APPROACH_M = 0.30
 FINAL_RESERVE_M = 0.20
 FINAL_MIN_CLEAR_M = FINAL_STEP_M + FINAL_RESERVE_M  # 0.40 m
-FINAL_MAX_CLEAR_M = MIN_FORWARD + RESPONSE["forward"][1]  # 0.55 m: a regular step still fits above
+FINAL_MAX_CLEAR_M = 0.30 + RESPONSE["forward"][1]  # 0.55 m: a 0.30 m step still fits above
 
 
 def final_step(cap):
@@ -547,7 +550,7 @@ def native_forward_heading(rows, mapping):
     if all(abs(wrap(a - first)) <= uncertainty and abs(wrap(yaw - first)) <= uncertainty for a, yaw in prefix):
         return wrap(first + mapping["yaw_rad"]), True
     # On an arc the end tangent leads the chord by the chord angle, so allow half a coarse turn.
-    if all(abs(wrap(a - chord)) <= MIN_TURN / 2 and abs(wrap(yaw - chord)) <= MIN_TURN / 2 for a, yaw in prefix):
+    if all(abs(wrap(a - chord)) <= CURVE_TOLERANCE and abs(wrap(yaw - chord)) <= CURVE_TOLERANCE for a, yaw in prefix):
         return wrap(chord + mapping["yaw_rad"]), False
     return None, None
 
@@ -564,7 +567,7 @@ def initial_heading_sweep(rows):
             break
         angle = wrap(yaw)
         travel = math.hypot(x, y)
-        if not sweep and travel > 0.025 and (abs(angle) <= 0.10 or travel >= MIN_FORWARD):
+        if not sweep and travel > 0.025 and (abs(angle) <= 0.10 or travel >= STRAIGHT_APPROACH_M):
             break  # A later bend cannot turn an initially straight approach into a search hint.
         if abs(angle) < 0.005 and not sweep:
             continue
