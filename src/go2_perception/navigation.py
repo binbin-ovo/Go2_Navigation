@@ -495,6 +495,17 @@ def anchor_step(grant, cap, proposal, remaining, ratio, attempts):
             "source": "approach_policy", "reason": "approach_remembered_target_position"}
 
 
+def anchor_turn(grant, cap, proposal, bearing, attempts):
+    """Turn toward the remembered target when it is no longer ahead and no verified mark says otherwise."""
+    ident = proposal["identity"]
+    angle = min(TURN_CAP, max(MIN_TURN, abs(bearing)))
+    action = primitive(cap, "left" if bearing > 0 else "right", angle, "remembered_target_position")
+    check_clearance(ident["geometry"], ident["pose"], action, cap)
+    area_check(grant, ident["pose"], action, attempts=attempts + 1)
+    return {"mode": "APPROACH", "found": True, "aligned": False, "bearing_rad": bearing, "action": action,
+            "source": "approach_policy", "reason": "turn_to_remembered_target_position"}
+
+
 def approach_step(cap, geo):
     """Forward step toward a verified, aligned target: up to FORWARD_CAP, bounded by clear corridor."""
     reserve = RESPONSE["forward"][1]

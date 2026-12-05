@@ -4,7 +4,8 @@ from copy import deepcopy
 import math
 
 from go2_perception.navigation import (ANCHOR_ARRIVE_M, ANCHOR_STANDOFF_M, FINAL_MIN_CLEAR_M, FORWARD_RATIO_PRIOR,
-                                       MAX_EPISODE_SECONDS, MAX_MOVES, MIN_FORWARD, SHORT_STEP_RATIO, anchor_step, area_check,
+                                       MAX_EPISODE_SECONDS, MAX_MOVES, MIN_FORWARD, SHORT_STEP_RATIO, anchor_step, anchor_turn,
+                                       area_check,
                                        bounded_number, image_bearing, select_action, supported_ground)
 from .motion_profile import INSPECTED, PROFILE, Hold, wrap
 from .supervised import (
@@ -25,6 +26,7 @@ TRACK_HEADING_RAD = math.radians(12)  # close up, sideways motion shifts the bea
 TRACK_TRANSLATION_M = 0.8
 TRACK_MAX = 4  # a plain appliance front gives no features for several close views (2026-12-04 X5q1da)
 STOP_REVIEW_MAX = 2  # per episode
+ANCHOR_TURN_MAX = 3  # per episode: turns back toward the remembered target
 PRESEND_REFUSAL_MAX = 2  # per episode: steps refused on clearance before any command was sent
 # Target memory: a verified, nearly centred sighting places the target front at forward_clear_m
 # plus head (0.40 m) and margin (0.10 m) ahead of base_link along the body axis, in odometry.
@@ -92,6 +94,7 @@ class EpisodeExecutor(Executor):
         self.blind_final = False  # the last move was the final step after the target filled the view
         self.stop_reviews = 0  # model STOPs on an unconfirmed centred mark sent back to identification
         self.presend_refusals = 0
+        self.anchor_turns = 0
         self.anchors = []  # odometry (x, y) of the verified target front, one per aligned sighting
         self.attempts, self.views, self.predictions, self.observations = [], [], set(), set()
         self.found, self.aligned = False, False
@@ -290,6 +293,13 @@ class EpisodeExecutor(Executor):
 
     def anchor_plan(self, proposal):
         """(remaining travel, bearing) to the remembered target, or None when it is not ahead."""
+        offset = self.anchor_offset(proposal)
+        if offset is None or abs(offset[1]) > math.radians(self.grant["alignment_deg"]):
+            return None
+        return offset
+
+    def anchor_offset(self, proposal):
+        """(remaining travel, bearing) to the remembered target wherever it lies, or None without one."""
         if not self.anchors:
             return None
         recent = self.anchors[-ANCHOR_VIEWS:]
@@ -298,8 +308,6 @@ class EpisodeExecutor(Executor):
         pose = proposal["identity"]["pose"]
         dx, dy = ax - pose["x_m"], ay - pose["y_m"]
         bearing = wrap(math.atan2(dy, dx) - pose["yaw_rad"])
-        if abs(bearing) > math.radians(self.grant["alignment_deg"]):
-            return None
         return math.hypot(dx, dy) - HEAD_M - ANCHOR_STANDOFF_M, bearing
 
     def forward_ratio(self):
@@ -420,6 +428,22 @@ class EpisodeExecutor(Executor):
                 return self.dispatch(p, evidence, selected)
             if remaining < MIN_FORWARD * SHORT_STEP_RATIO + ANCHOR_ARRIVE_M:
                 return self.finish("MODEL_STOPPED_ARRIVAL_UNVERIFIED", "remembered_target_within_step_resolution")
+        offset = self.anchor_offset(p)
+        if (plan is None and offset is not None and not grounded and self.anchor_turns < ANCHOR_TURN_MAX
+                and len(self.attempts) < self.grant["max_moves"]):
+            # The remembered target is off to one side and nothing verified is in view: turn back to it
+            # instead of searching (2026-12-05 ekgEAm drifted to the fridge beside the dishwasher,
+            # searched right and walked to the stove).
+            try:
+                selected = anchor_turn(self.grant, self.cap, p, offset[1], len(self.attempts))
+            except Hold:
+                selected = None
+            if selected is not None:
+                self.anchor_turns += 1
+                self.mode, self.blind_final = "APPROACH", False
+                selected.update(remaining_m=offset[0], prediction_id=ident["prediction_id"])
+                self.selection, self.aligned = selected, False
+                return self.dispatch(p, evidence, selected)
         lost = (not grounded and (was_grounded or self.blind_final) and self.attempts
                 and self.attempts[-1]["direction"] == "forward" and geo.get("available"))
         if lost and (self.blind_final or geo.get("forward_clear_m", math.inf) < ARRIVAL_CLEARANCE_M):
