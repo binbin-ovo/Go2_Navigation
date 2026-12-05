@@ -3,7 +3,7 @@
 from copy import deepcopy
 import math
 
-from go2_perception.navigation import (ANCHOR_ARRIVE_M, ANCHOR_STANDOFF_M, FINAL_MIN_CLEAR_M, FORWARD_RATIO_PRIOR,
+from go2_perception.navigation import (ANCHOR_ARRIVE_M, ANCHOR_NOISE_M, ANCHOR_RESERVE_M, ANCHOR_STANDOFF_M, FINAL_MIN_CLEAR_M, FORWARD_RATIO_PRIOR,
                                        MAX_EPISODE_SECONDS, MAX_MOVES, MIN_FORWARD, SHORT_STEP_RATIO, anchor_step, anchor_turn,
                                        area_check,
                                        bounded_number, image_bearing, select_action, supported_ground)
@@ -428,7 +428,8 @@ class EpisodeExecutor(Executor):
                 return self.dispatch(p, evidence, selected)
             if remaining < MIN_FORWARD * SHORT_STEP_RATIO + ANCHOR_ARRIVE_M:
                 return self.finish("MODEL_STOPPED_ARRIVAL_UNVERIFIED", "remembered_target_within_step_resolution")
-            if geo.get("available") and geo.get("forward_clear_m", math.inf) < ARRIVAL_CLEARANCE_M:
+            if (geo.get("available") and geo.get("forward_clear_m", math.inf) - ANCHOR_RESERVE_M - ANCHOR_NOISE_M
+                    < MIN_FORWARD * SHORT_STEP_RATIO):
                 # Facing the remembered target with no room for another step: LiDAR has the final
                 # say on distance (2026-12-05 iJT15l stood 0.24 m clear, then searched away).
                 return self.finish("MODEL_STOPPED_ARRIVAL_UNVERIFIED", "remembered_target_ahead_at_stopping_distance")
@@ -611,7 +612,7 @@ class EpisodeExecutor(Executor):
                                "robot_emergency_stop_engaged: clear it on the remote, then start a new episode")
         if (result["status"] == "failed" and result["started_monotonic_s"] is None
                 and not result["command_send_statuses"] and self.presend_refusals < PRESEND_REFUSAL_MAX
-                and result["reason"].startswith("required_geometry_unavailable_or_insufficient")):
+                and "required_geometry_unavailable_or_insufficient" in result["reason"]):
             # Refused on clearance before control was claimed: nothing moved, so decide again on a
             # fresh view instead of ending the episode (2026-12-05 OQcLAd, ShpeM3 ended 0.6 m short).
             self.presend_refusals += 1
