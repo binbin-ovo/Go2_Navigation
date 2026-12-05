@@ -462,7 +462,9 @@ def final_step(cap):
 # step held back 0.55 m of clearance, leaving a band where neither it nor the final step fit).
 ANCHOR_STANDOFF_M = 0.30  # goal: head this far from the remembered target front
 ANCHOR_RESERVE_M = 0.10  # LiDAR clearance kept beyond the expected travel
-ANCHOR_NOISE_M = 0.05  # corridor readings move a few cm between planning and dispatch (2026-12-05 OQcLAd)
+# Dispatch also charges geometry age x speed (about 0.05-0.10 m) and readings move a few cm
+# (2026-12-05 OQcLAd, ShpeM3). With the reserve this leaves 0.20 m clear: head 0.30 m from the target.
+ANCHOR_NOISE_M = 0.10
 # Short steps barely overshoot (0.20 m requests travelled 0.19-0.23 m) while 0.60 m requests travel
 # 0.7-0.83 m; the episode ratio from long steps left the head 0.45 m away (2026-12-05 FUjZoG).
 SHORT_TRAVEL_M, SHORT_STEP_RATIO = 0.30, 1.15

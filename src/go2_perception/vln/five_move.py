@@ -25,6 +25,7 @@ TRACK_HEADING_RAD = math.radians(12)  # close up, sideways motion shifts the bea
 TRACK_TRANSLATION_M = 0.8
 TRACK_MAX = 4  # a plain appliance front gives no features for several close views (2026-12-04 X5q1da)
 STOP_REVIEW_MAX = 2  # per episode
+PRESEND_REFUSAL_MAX = 2  # per episode: steps refused on clearance before any command was sent
 # Target memory: a verified, nearly centred sighting places the target front at forward_clear_m
 # plus head (0.40 m) and margin (0.10 m) ahead of base_link along the body axis, in odometry.
 CLEARANCE_TO_BASE_M = 0.50
@@ -90,6 +91,7 @@ class EpisodeExecutor(Executor):
         self.was_grounded = False  # the previous accepted view showed the verified target
         self.blind_final = False  # the last move was the final step after the target filled the view
         self.stop_reviews = 0  # model STOPs on an unconfirmed centred mark sent back to identification
+        self.presend_refusals = 0
         self.anchors = []  # odometry (x, y) of the verified target front, one per aligned sighting
         self.attempts, self.views, self.predictions, self.observations = [], [], set(), set()
         self.found, self.aligned = False, False
@@ -579,6 +581,14 @@ class EpisodeExecutor(Executor):
             # (docs/GO2_HARDWARE_READINESS.md); say so instead of the controller's generic refusal.
             return self.finish("SENSOR_OR_CONTROL_FAILURE",
                                "robot_emergency_stop_engaged: clear it on the remote, then start a new episode")
+        if (result["status"] == "failed" and result["started_monotonic_s"] is None
+                and not result["command_send_statuses"] and self.presend_refusals < PRESEND_REFUSAL_MAX
+                and result["reason"].startswith("required_geometry_unavailable_or_insufficient")):
+            # Refused on clearance before control was claimed: nothing moved, so decide again on a
+            # fresh view instead of ending the episode (2026-12-05 OQcLAd, ShpeM3 ended 0.6 m short).
+            self.presend_refusals += 1
+            self.state, self.reason = "OBSERVING", "awaiting_view_after_refused_step"
+            return self.publish()
         if result["status"] == "failed" or not m.get("stop_verified"):
             return self.finish("SENSOR_OR_CONTROL_FAILURE", result["reason"])
         if any(word in result["reason"].lower() for word in ("operator", "override", "intervention")):
