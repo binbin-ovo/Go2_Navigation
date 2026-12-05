@@ -1040,3 +1040,44 @@ def test_smallest_step_and_turn_keep_a_positive_stop_trigger():
     cap = {"limits": dict(LIMITS)}
     for direction, magnitude in (("forward", MIN_FORWARD), ("left", MIN_TURN), ("right", MIN_TURN)):
         assert primitive(cap, direction, magnitude, "test")["segment"]["stop_trigger"] > 0
+
+
+def test_remembered_target_sizes_the_step_from_odometry_and_measured_overshoot():
+    from go2_perception.navigation import anchor_step
+    ex, _ = episode()
+    msg = observation(ex, 1, angle=0.0)
+    prop = msg["proposal"]
+    prop["identity"]["geometry"]["forward_clear_m"] = 1.0
+    ex.remember_target(prop, msg["evidence"])
+    remaining, bearing = ex.anchor_plan(prop)
+    assert remaining == pytest.approx(0.8) and bearing == pytest.approx(0.0)  # 1.0 + 0.5 - 0.4 head - 0.3 standoff
+    step = anchor_step(ex.grant, ex.cap, prop, remaining, 1.2, 0)
+    assert step["action"]["magnitude"] == 0.60 and step["reason"] == "approach_remembered_target_position"
+    assert step["action"]["segment"]["required_clearance"] == pytest.approx(0.60 * 1.2 + 0.10)
+    near = anchor_step(ex.grant, ex.cap, prop, 0.30, 1.2, 0)
+    assert near["action"]["magnitude"] == 0.25  # 0.30 m expected travel at 1.2x overshoot
+    prop["identity"]["geometry"]["forward_clear_m"] = 0.25  # LiDAR has the final say
+    assert anchor_step(ex.grant, ex.cap, prop, 0.30, 1.2, 0) is None
+    # Turned away from it (a search), the memory does not drive the robot.
+    prop["identity"]["pose"] = dict(prop["identity"]["pose"], yaw_rad=prop["identity"]["pose"]["yaw_rad"] + 0.6)
+    assert ex.anchor_plan(prop) is None
+
+
+def test_remembered_target_ends_the_episode_at_the_standoff_even_without_a_model_mark():
+    ex, _ = episode()
+    first = observation(ex, 1, angle=0.0)
+    first["proposal"]["identity"]["geometry"]["forward_clear_m"] = 0.25  # front 0.75 m ahead of base_link
+    ex.remember_target(first["proposal"], first["evidence"])
+    msg = observation(ex, 2)  # target absent from the model's view
+    msg["proposal"]["identity"]["geometry"]["forward_clear_m"] = 0.25
+    ex.observe(msg)
+    assert ex.state == "TERMINAL" and ex.reason == "remembered_target_position_reached"
+
+
+def test_forward_ratio_uses_this_episode_moves_with_a_prior():
+    ex, _ = episode()
+    assert ex.forward_ratio() == pytest.approx(1.2)
+    ex.attempts = [{"direction": "forward", "requested": 0.6, "measured": 0.75},
+                   {"direction": "left", "requested": 0.5, "measured": 0.4},
+                   {"direction": "forward", "requested": 0.3, "measured": 0.36}]
+    assert ex.forward_ratio() == pytest.approx(1.25)

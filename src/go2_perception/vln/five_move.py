@@ -3,8 +3,9 @@
 from copy import deepcopy
 import math
 
-from go2_perception.navigation import (FINAL_MIN_CLEAR_M, MAX_EPISODE_SECONDS, MAX_MOVES, area_check, bounded_number, image_bearing, select_action,
-                                       supported_ground)
+from go2_perception.navigation import (ANCHOR_ARRIVE_M, ANCHOR_STANDOFF_M, FINAL_MIN_CLEAR_M, FORWARD_RATIO_PRIOR,
+                                       MAX_EPISODE_SECONDS, MAX_MOVES, MIN_FORWARD, anchor_step, area_check,
+                                       bounded_number, image_bearing, select_action, supported_ground)
 from .motion_profile import INSPECTED, PROFILE, Hold, wrap
 from .supervised import (
     FRESHNESS_S,
@@ -24,6 +25,13 @@ TRACK_HEADING_RAD = math.radians(12)  # close up, sideways motion shifts the bea
 TRACK_TRANSLATION_M = 0.8
 TRACK_MAX = 4  # a plain appliance front gives no features for several close views (2026-12-04 X5q1da)
 STOP_REVIEW_MAX = 2  # per episode
+# Target memory: a verified, nearly centred sighting places the target front at forward_clear_m
+# plus head (0.40 m) and margin (0.10 m) ahead of base_link along the body axis, in odometry.
+CLEARANCE_TO_BASE_M = 0.50
+HEAD_M = 0.40
+ANCHOR_BEARING_RAD = math.radians(10)  # the 0.5 m corridor covers the target only near the axis
+ANCHOR_MAX_CLEAR_M = 2.0  # farther corridor returns are rarely the target
+ANCHOR_VIEWS = 3  # median of the latest sightings
 # Clear corridor below which no approach step fits, not even the short final step
 # (navigation.FINAL_MIN_CLEAR_M). 0.60 m stopped the robot about 0.7 m from the target (2026-12-04 XMR9C4).
 ARRIVAL_CLEARANCE_M = FINAL_MIN_CLEAR_M
@@ -82,6 +90,7 @@ class EpisodeExecutor(Executor):
         self.was_grounded = False  # the previous accepted view showed the verified target
         self.blind_final = False  # the last move was the final step after the target filled the view
         self.stop_reviews = 0  # model STOPs on an unconfirmed centred mark sent back to identification
+        self.anchors = []  # odometry (x, y) of the verified target front, one per aligned sighting
         self.attempts, self.views, self.predictions, self.observations = [], [], set(), set()
         self.found, self.aligned = False, False
         self.after = 0.0
@@ -265,6 +274,35 @@ class EpisodeExecutor(Executor):
         return (abs(bearing) <= math.radians(self.grant["alignment_deg"])
                 and geo.get("forward_clear_m", math.inf) < ARRIVAL_CLEARANCE_M)
 
+    def remember_target(self, proposal, evidence):
+        geo, pose = proposal["identity"]["geometry"], proposal["identity"]["pose"]
+        if not geo.get("available") or geo.get("forward_clear_m", math.inf) >= ANCHOR_MAX_CLEAR_M:
+            return
+        if abs(image_bearing(proposal["point_fraction"], evidence["camera"], self.cap["mapping"])) > ANCHOR_BEARING_RAD:
+            return
+        d = geo["forward_clear_m"] + CLEARANCE_TO_BASE_M
+        self.anchors.append((pose["x_m"] + d * math.cos(pose["yaw_rad"]), pose["y_m"] + d * math.sin(pose["yaw_rad"])))
+
+    def anchor_plan(self, proposal):
+        """(remaining travel, bearing) to the remembered target, or None when it is not ahead."""
+        if not self.anchors:
+            return None
+        recent = self.anchors[-ANCHOR_VIEWS:]
+        ax = sorted(a[0] for a in recent)[len(recent) // 2]
+        ay = sorted(a[1] for a in recent)[len(recent) // 2]
+        pose = proposal["identity"]["pose"]
+        dx, dy = ax - pose["x_m"], ay - pose["y_m"]
+        bearing = wrap(math.atan2(dy, dx) - pose["yaw_rad"])
+        if abs(bearing) > math.radians(self.grant["alignment_deg"]):
+            return None
+        return math.hypot(dx, dy) - HEAD_M - ANCHOR_STANDOFF_M, bearing
+
+    def forward_ratio(self):
+        """Median travelled / requested of this episode's forward moves (the Go2 overshoots)."""
+        r = sorted(a["measured"] / a["requested"] for a in self.attempts
+                   if a["direction"] == "forward" and a.get("measured") and a["measured"] > 0.05)
+        return min(1.5, max(0.9, r[len(r) // 2])) if r else FORWARD_RATIO_PRIOR
+
     def track(self, proposal, evidence):
         """Keep an appearance-verified instance through views where features fail (a plain front).
 
@@ -353,6 +391,30 @@ class EpisodeExecutor(Executor):
             self.tracked = self.tracked + 1 if evidence["method"] == "tracked_instance_heading" else 0
         self.emit({"type": "episode_observation", "nonce": self.nonce, "proposal": p, "evidence": evidence})
         geo = ident["geometry"]
+        if grounded:
+            self.remember_target(p, evidence)
+        plan = self.anchor_plan(p)
+        if plan is not None:
+            # Facing the remembered target: size the step from its odometry position and this
+            # episode's measured overshoot, whatever the model marks or stops on now.
+            remaining, bearing = plan
+            if remaining <= ANCHOR_ARRIVE_M:
+                return self.finish("MODEL_STOPPED_ARRIVAL_UNVERIFIED", "remembered_target_position_reached")
+            if len(self.attempts) >= self.grant["max_moves"]:
+                return self.finish("MOVE_BUDGET_EXHAUSTED", "final_view_after_last_attempt")
+            ratio = self.forward_ratio()
+            try:
+                selected = anchor_step(self.grant, self.cap, p, remaining, ratio, len(self.attempts))
+            except Hold:
+                selected = None
+            if selected is not None:
+                self.mode, self.blind_final = "APPROACH", False
+                selected.update(bearing_rad=bearing, remaining_m=remaining, forward_ratio=ratio,
+                                prediction_id=ident["prediction_id"])
+                self.selection, self.aligned = selected, True
+                return self.dispatch(p, evidence, selected)
+            if remaining < MIN_FORWARD * ratio + ANCHOR_ARRIVE_M:
+                return self.finish("MODEL_STOPPED_ARRIVAL_UNVERIFIED", "remembered_target_within_step_resolution")
         lost = (not grounded and (was_grounded or self.blind_final) and self.attempts
                 and self.attempts[-1]["direction"] == "forward" and geo.get("available"))
         if lost and (self.blind_final or geo.get("forward_clear_m", math.inf) < ARRIVAL_CLEARANCE_M):

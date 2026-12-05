@@ -456,6 +456,35 @@ def final_step(cap):
     return action
 
 
+# Remembered target position (2026-12-04 stove runs stalled 0.55-0.7 m clear: every regular
+# step held back 0.55 m of clearance, leaving a band where neither it nor the final step fit).
+ANCHOR_STANDOFF_M = 0.30  # goal: head this far from the remembered target front
+ANCHOR_RESERVE_M = 0.10  # LiDAR clearance kept beyond the expected travel
+ANCHOR_ARRIVE_M = 0.08  # remaining travel counted as arrived
+FORWARD_RATIO_PRIOR = 1.2  # travelled / requested: 0.60 m steps travelled 0.64-0.77 m on 2026-12-04
+
+
+def anchor_step(grant, cap, proposal, remaining, ratio, attempts):
+    """Forward step whose expected travel (requested x ratio) leaves the head ANCHOR_STANDOFF_M
+    from the remembered target. LiDAR must show that travel plus ANCHOR_RESERVE_M clear.
+    None when no admissible step remains."""
+    ident = proposal["identity"]
+    geo, pose = ident["geometry"], ident["pose"]
+    if not geo.get("available"):
+        return None
+    travel = min(remaining, geo["forward_clear_m"] - ANCHOR_RESERVE_M)
+    requested = math.floor(min(FORWARD_CAP, cap["limits"]["forward_m"], travel / ratio) * 100) / 100
+    if requested < MIN_FORWARD:
+        return None
+    action = primitive(cap, "forward", requested, "remembered_target_position")
+    reserve = max(0.0, requested * (ratio - 1)) + ANCHOR_RESERVE_M  # expected overshoot + reserve
+    action["segment"].update(clearance_reserve=reserve, required_clearance=requested + reserve)
+    check_clearance(geo, pose, action, cap)
+    area_check(grant, pose, action, attempts=attempts + 1)
+    return {"mode": "APPROACH", "found": True, "aligned": True, "bearing_rad": None, "action": action,
+            "source": "approach_policy", "reason": "approach_remembered_target_position"}
+
+
 def approach_step(cap, geo):
     """Forward step toward a verified, aligned target: up to FORWARD_CAP, bounded by clear corridor."""
     reserve = RESPONSE["forward"][1]
