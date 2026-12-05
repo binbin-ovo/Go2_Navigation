@@ -1084,7 +1084,9 @@ def test_forward_ratio_uses_this_episode_moves_with_a_prior():
     assert ex.forward_ratio() == pytest.approx(1.25)
 
 
-def test_slow_final_step_closes_to_the_standoff_at_half_speed():
+def test_slow_final_step_closes_to_the_standoff_at_half_speed(monkeypatch):
+    from go2_perception.vln import five_move
+    monkeypatch.setattr(five_move, "SLOW_STEP_MAX", 2)  # off by default until tried on the robot
     ex, _ = episode()
     first = observation(ex, 1, angle=0.0)
     first["proposal"]["identity"]["geometry"]["forward_clear_m"] = 0.30

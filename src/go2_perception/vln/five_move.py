@@ -36,7 +36,9 @@ CLOSE_SAMPLE_S = 4.0
 HEAD_MARGIN_M = 0.10  # forward_clear_m stops this far in front of the head
 ANCHOR_FACE_RAD = math.radians(7)  # a minimum 12 deg turn lands about 10 deg
 ANCHOR_TURN_MAX = 3  # per episode: turns back toward the remembered target
-SLOW_STEP_MAX = 2  # per episode
+# Off: the half-speed step has never run on the robot, and the operator accepted the 0.26-0.30 m
+# stop of the 1.0 m/s approach for the demo recordings (2026-12-05). Set to 2 to try it.
+SLOW_STEP_MAX = 0  # per episode
 PRESEND_REFUSAL_MAX = 2  # per episode: steps refused on clearance before any command was sent
 # Target memory: a verified, nearly centred sighting places the target front at forward_clear_m
 # plus head (0.40 m) and margin (0.10 m) ahead of base_link along the body axis, in odometry.
