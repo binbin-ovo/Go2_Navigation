@@ -1,7 +1,9 @@
 """One episode grant, one command owner, at most five single-use action leases."""
 
+from collections import deque
 from copy import deepcopy
 import math
+import time
 
 from go2_perception.navigation import (ANCHOR_ARRIVE_M, ANCHOR_NOISE_M, ANCHOR_RESERVE_M, ANCHOR_STANDOFF_M, FINAL_MIN_CLEAR_M, FORWARD_RATIO_PRIOR,
                                        MAX_EPISODE_SECONDS, MAX_MOVES, MIN_FORWARD, SHORT_STEP_RATIO, anchor_step, anchor_turn,
@@ -27,6 +29,10 @@ TRACK_TRANSLATION_M = 0.8
 TRACK_MAX = 4  # a plain appliance front gives no features for several close views (2026-12-04 X5q1da)
 STOP_REVIEW_MAX = 2  # per episode
 ANCHOR_LIDAR_RANGE_M = 1.0
+# A steel appliance front drops out of the scan for seconds at a time and the reading jumps about
+# 0.17 m farther (2026-12-05 lnl5yN stood still reading 0.22 and 0.39 m in turn). The nearest
+# reading over this window is the one to plan on; a dropout is not free space.
+CLOSE_SAMPLE_S = 4.0
 HEAD_MARGIN_M = 0.10  # forward_clear_m stops this far in front of the head
 ANCHOR_FACE_RAD = math.radians(7)  # a minimum 12 deg turn lands about 10 deg
 ANCHOR_TURN_MAX = 3  # per episode: turns back toward the remembered target
@@ -97,6 +103,7 @@ class EpisodeExecutor(Executor):
         self.blind_final = False  # the last move was the final step after the target filled the view
         self.stop_reviews = 0  # model STOPs on an unconfirmed centred mark sent back to identification
         self.presend_refusals = 0
+        self.clearances = deque(maxlen=200)  # (host time, x, y, yaw, forward_clear_m) while idle
         self.anchor_turns = 0
         self.anchors = []  # odometry (x, y) of the verified target front, one per aligned sighting
         self.attempts, self.views, self.predictions, self.observations = [], [], set(), set()
@@ -168,6 +175,7 @@ class EpisodeExecutor(Executor):
 
     def tick(self):
         self.poll_radio()
+        self.record_clearance()
         if self.cancelled.is_set() and self.outcome is None:
             self.finish(
                 "SENSOR_OR_CONTROL_FAILURE" if self.sensor_failure else "OPERATOR_ABORT",
@@ -313,6 +321,30 @@ class EpisodeExecutor(Executor):
         bearing = wrap(math.atan2(dy, dx) - pose["yaw_rad"])
         return math.hypot(dx, dy) - HEAD_M - ANCHOR_STANDOFF_M, bearing
 
+    def record_clearance(self):
+        """Keep recent standing clearance readings (called from the idle loop, about 20 Hz)."""
+        if not self.live or self.grant is None or self.outcome is not None:
+            return
+        now = time.monotonic()
+        if self.clearances and now - self.clearances[-1][0] < 0.05:
+            return
+        try:
+            snap = self.guards.snapshot()
+        except Exception:
+            return
+        geo, pose = snap["geometry"], snap["pose"]
+        if geo.get("available") and "forward" in geo.get("directions", ()):
+            self.clearances.append((now, pose["x_m"], pose["y_m"], pose["yaw_rad"], geo["forward_clear_m"]))
+
+    def nearest_clear(self, clear, pose):
+        """Smallest forward clearance read at this pose during the last CLOSE_SAMPLE_S."""
+        since = time.monotonic() - CLOSE_SAMPLE_S
+        for t, x, y, yaw, value in self.clearances:
+            if (t >= since and math.hypot(x - pose["x_m"], y - pose["y_m"]) <= 0.03
+                    and abs(wrap(yaw - pose["yaw_rad"])) <= math.radians(2)):
+                clear = min(clear, value)
+        return clear
+
     def forward_ratio(self):
         """Median travelled / requested of this episode's forward moves (the Go2 overshoots)."""
         r = sorted(a["measured"] / a["requested"] for a in self.attempts
@@ -414,10 +446,15 @@ class EpisodeExecutor(Executor):
             # Facing the remembered target: size the step from its odometry position and this
             # episode's measured overshoot, whatever the model marks or stops on now.
             remaining, bearing = plan
+            planned, near = p, geo
             if geo.get("available") and geo.get("forward_clear_m", math.inf) <= ANCHOR_LIDAR_RANGE_M:
                 # Facing the remembered target at close range, the corridor return is that target:
                 # the live reading replaces the remembered distance (0.25 m apart in iJT15l).
-                remaining = geo["forward_clear_m"] - (ANCHOR_STANDOFF_M - HEAD_MARGIN_M)
+                # Plan on a copy; the dispatched proposal stays the one that was observed.
+                planned = deepcopy(p)
+                near = planned["identity"]["geometry"]
+                near["forward_clear_m"] = self.nearest_clear(near["forward_clear_m"], planned["identity"]["pose"])
+                remaining = near["forward_clear_m"] - (ANCHOR_STANDOFF_M - HEAD_MARGIN_M)
             if (abs(bearing) > ANCHOR_FACE_RAD and self.anchor_turns < ANCHOR_TURN_MAX
                     and len(self.attempts) < self.grant["max_moves"]):
                 # Forward steps drift a few degrees left each; square up to the remembered target
@@ -439,7 +476,7 @@ class EpisodeExecutor(Executor):
                 return self.finish("MOVE_BUDGET_EXHAUSTED", "final_view_after_last_attempt")
             ratio = self.forward_ratio()
             try:
-                selected = anchor_step(self.grant, self.cap, p, remaining, ratio, len(self.attempts))
+                selected = anchor_step(self.grant, self.cap, planned, remaining, ratio, len(self.attempts))
             except Hold:
                 selected = None
             if selected is not None:
@@ -450,7 +487,7 @@ class EpisodeExecutor(Executor):
                 return self.dispatch(p, evidence, selected)
             if remaining < MIN_FORWARD * SHORT_STEP_RATIO + ANCHOR_ARRIVE_M:
                 return self.finish("MODEL_STOPPED_ARRIVAL_UNVERIFIED", "remembered_target_within_step_resolution")
-            if (geo.get("available") and geo.get("forward_clear_m", math.inf) - ANCHOR_RESERVE_M - ANCHOR_NOISE_M
+            if (near.get("available") and near.get("forward_clear_m", math.inf) - ANCHOR_RESERVE_M - ANCHOR_NOISE_M
                     < MIN_FORWARD * SHORT_STEP_RATIO):
                 # Facing the remembered target with no room for another step: LiDAR has the final
                 # say on distance (2026-12-05 iJT15l stood 0.24 m clear, then searched away).

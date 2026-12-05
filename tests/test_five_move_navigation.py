@@ -1056,7 +1056,7 @@ def test_remembered_target_sizes_the_step_from_odometry_and_measured_overshoot()
     assert step["action"]["magnitude"] == 0.50 and step["reason"] == "approach_remembered_target_position"
     assert step["action"]["segment"]["required_clearance"] == pytest.approx(0.50 * 1.2)
     near = anchor_step(ex.grant, ex.cap, prop, 0.30, 1.2, 0)
-    assert near["action"]["magnitude"] == 0.26  # short steps use the 1.15x short-step overshoot
+    assert near["action"]["magnitude"] == 0.30  # short steps travel what is requested
     prop["identity"]["geometry"]["forward_clear_m"] = 0.25  # LiDAR has the final say
     assert anchor_step(ex.grant, ex.cap, prop, 0.30, 1.2, 0) is None
     # Turned away from it (a search), the memory does not drive the robot.

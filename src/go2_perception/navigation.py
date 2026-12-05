@@ -471,7 +471,8 @@ ANCHOR_NOISE_M = 0.15
 ANCHOR_FINAL_TRAVEL_M = 0.25  # a longer approach first stops this far short, then takes one short step
 # Short steps barely overshoot (0.20 m requests travelled 0.19-0.23 m) while 0.60 m requests travel
 # 0.7-0.83 m; the episode ratio from long steps left the head 0.45 m away (2026-12-05 FUjZoG).
-SHORT_REQUEST_M, SHORT_STEP_RATIO = 0.30, 1.15
+# 2026-12-05: 0.18 m requests travelled 0.14-0.17 m, 0.23 m 0.23 m, 0.32 m 0.33 m: no overshoot to plan for.
+SHORT_REQUEST_M, SHORT_STEP_RATIO = 0.30, 1.0
 ANCHOR_ARRIVE_M = 0.08  # remaining travel counted as arrived
 FORWARD_RATIO_PRIOR = 1.2  # travelled / requested: 0.60 m steps travelled 0.64-0.77 m on 2026-12-04
 
