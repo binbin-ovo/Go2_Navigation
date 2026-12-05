@@ -1082,3 +1082,18 @@ def test_forward_ratio_uses_this_episode_moves_with_a_prior():
                    {"direction": "left", "requested": 0.5, "measured": 0.4},
                    {"direction": "forward", "requested": 0.3, "measured": 0.36}]
     assert ex.forward_ratio() == pytest.approx(1.25)
+
+
+def test_slow_final_step_closes_to_the_standoff_at_half_speed():
+    ex, _ = episode()
+    first = observation(ex, 1, angle=0.0)
+    first["proposal"]["identity"]["geometry"]["forward_clear_m"] = 0.30
+    ex.remember_target(first["proposal"], first["evidence"])
+    msg = observation(ex, 2)  # target fills the view: no model mark
+    msg["proposal"]["identity"]["geometry"]["forward_clear_m"] = 0.30
+    ex.observe(msg)
+    action = ex.selection["action"]
+    assert ex.selection["reason"] == "slow_final_step_to_remembered_target"
+    assert action["magnitude"] == pytest.approx(0.20) and action["speed"] == 0.5
+    assert action["segment"]["stop_trigger"] == pytest.approx(0.15)
+    assert action["segment"]["required_clearance"] == pytest.approx(0.20)

@@ -60,7 +60,7 @@ Wait for `Display: http://127.0.0.1:8766/` (the model takes about 45 s to load),
 4. **STOP EPISODE** stops the robot at any time.
 5. Only when the Go2 is really at the target (usually after the model stops, *MODEL_STOPPED_ARRIVAL_UNVERIFIED*), press **Robot has arrived: end the episode** (`GOAL_CONFIRMED`). It ends the episode at once, so it is not offered before the first move.
 
-Limits per episode: up to 20 moves (`--move-budget`; use 20 when the target starts out of view, so a full-circle search still leaves moves for the approach), 360 s, 3 m from the start, forward steps 0.15–0.60 m at 1.0 m/s, turns 12–30° at 2.0 rad/s. The Go2's own obstacle avoidance stays on.
+Limits per episode: up to 20 moves (`--move-budget`; use 20 when the target starts out of view, so a full-circle search still leaves moves for the approach), 360 s, 3 m from the start, forward steps 0.15–0.60 m at 1.0 m/s, turns 12–30° at 2.0 rad/s. Once a verified target is within 0.40 m of LiDAR clearance, up to two final steps of 0.10–0.30 m run at 0.5 m/s to end about 0.2–0.25 m from it (first used 2026-12-05; the 0.05 m stop lead at that speed is a first setting, not a measured response). The Go2's own obstacle avoidance stays on.
 
 ## 3b. One-click autonomous run (for demos)
 

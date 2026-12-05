@@ -507,6 +507,33 @@ def anchor_step(grant, cap, proposal, remaining, ratio, attempts):
             "source": "approach_policy", "reason": "approach_remembered_target_position"}
 
 
+# Final approach at half speed (operator request 2026-12-05, to end about 0.20 m from the target).
+# Dispatch charges geometry age x speed, so half the speed halves the clearance a step cannot use.
+# The 0.05 m stop lead is a first setting for this speed, not a measured response.
+SLOW_SPEED_MPS, SLOW_LEAD_M, SLOW_MIN_M, SLOW_MAX_M, SLOW_RANGE_M = 0.5, 0.05, 0.10, 0.30, 0.40
+SLOW_GOAL_CLEAR_M = ANCHOR_STANDOFF_M - 0.10  # forward_clear_m already stops 0.10 m before the head
+
+
+def anchor_slow_step(grant, cap, proposal, attempts):
+    """Last forward step at SLOW_SPEED_MPS, sized to leave SLOW_GOAL_CLEAR_M of LiDAR clearance.
+    None when the target is farther than SLOW_RANGE_M clear or closer than the smallest step."""
+    ident = proposal["identity"]
+    geo, pose = ident["geometry"], ident["pose"]
+    if not geo.get("available") or geo["forward_clear_m"] > SLOW_RANGE_M:
+        return None
+    requested = math.floor(min(SLOW_MAX_M, geo["forward_clear_m"] - SLOW_GOAL_CLEAR_M) * 100 + 1e-9) / 100
+    if requested < SLOW_MIN_M:
+        return None
+    action = primitive(cap, "forward", requested, "remembered_target_position_slow", minimum=SLOW_MIN_M)
+    action["speed"] = min(SLOW_SPEED_MPS, action["speed"])
+    action["segment"].update(stop_lead=SLOW_LEAD_M, stop_trigger=requested - SLOW_LEAD_M,
+                             clearance_reserve=0.0, required_clearance=requested)
+    check_clearance(geo, pose, action, cap)
+    area_check(grant, pose, action, attempts=attempts + 1)
+    return {"mode": "APPROACH", "found": True, "aligned": True, "bearing_rad": None, "action": action,
+            "source": "approach_policy", "reason": "slow_final_step_to_remembered_target"}
+
+
 def anchor_turn(grant, cap, proposal, bearing, attempts):
     """Turn toward the remembered target when it is no longer ahead and no verified mark says otherwise."""
     ident = proposal["identity"]

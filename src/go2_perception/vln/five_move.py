@@ -6,7 +6,7 @@ import math
 import time
 
 from go2_perception.navigation import (ANCHOR_ARRIVE_M, ANCHOR_NOISE_M, ANCHOR_RESERVE_M, ANCHOR_STANDOFF_M, FINAL_MIN_CLEAR_M, FORWARD_RATIO_PRIOR,
-                                       MAX_EPISODE_SECONDS, MAX_MOVES, MIN_FORWARD, SHORT_STEP_RATIO, anchor_step, anchor_turn,
+                                       MAX_EPISODE_SECONDS, MAX_MOVES, MIN_FORWARD, SHORT_REQUEST_M, SHORT_STEP_RATIO, anchor_slow_step, anchor_step, anchor_turn,
                                        area_check,
                                        bounded_number, image_bearing, select_action, supported_ground)
 from .motion_profile import INSPECTED, PROFILE, Hold, wrap
@@ -36,6 +36,7 @@ CLOSE_SAMPLE_S = 4.0
 HEAD_MARGIN_M = 0.10  # forward_clear_m stops this far in front of the head
 ANCHOR_FACE_RAD = math.radians(7)  # a minimum 12 deg turn lands about 10 deg
 ANCHOR_TURN_MAX = 3  # per episode: turns back toward the remembered target
+SLOW_STEP_MAX = 2  # per episode
 PRESEND_REFUSAL_MAX = 2  # per episode: steps refused on clearance before any command was sent
 # Target memory: a verified, nearly centred sighting places the target front at forward_clear_m
 # plus head (0.40 m) and margin (0.10 m) ahead of base_link along the body axis, in odometry.
@@ -103,6 +104,7 @@ class EpisodeExecutor(Executor):
         self.blind_final = False  # the last move was the final step after the target filled the view
         self.stop_reviews = 0  # model STOPs on an unconfirmed centred mark sent back to identification
         self.presend_refusals = 0
+        self.slow_steps = 0
         self.clearances = deque(maxlen=200)  # (host time, x, y, yaw, forward_clear_m) while idle
         self.anchor_turns = 0
         self.anchors = []  # odometry (x, y) of the verified target front, one per aligned sighting
@@ -348,7 +350,8 @@ class EpisodeExecutor(Executor):
     def forward_ratio(self):
         """Median travelled / requested of this episode's forward moves (the Go2 overshoots)."""
         r = sorted(a["measured"] / a["requested"] for a in self.attempts
-                   if a["direction"] == "forward" and a.get("measured") and a["measured"] > 0.05)
+                   if a["direction"] == "forward" and a.get("measured") and a["measured"] > 0.05
+                   and a["requested"] > SHORT_REQUEST_M)  # short steps do not overshoot
         return min(1.5, max(0.9, r[len(r) // 2])) if r else FORWARD_RATIO_PRIOR
 
     def track(self, proposal, evidence):
@@ -475,8 +478,16 @@ class EpisodeExecutor(Executor):
             if len(self.attempts) >= self.grant["max_moves"]:
                 return self.finish("MOVE_BUDGET_EXHAUSTED", "final_view_after_last_attempt")
             ratio = self.forward_ratio()
+            selected = None
+            if self.slow_steps < SLOW_STEP_MAX:
+                try:
+                    selected = anchor_slow_step(self.grant, self.cap, planned, len(self.attempts))
+                except Hold:
+                    selected = None
+                if selected is not None:
+                    self.slow_steps += 1
             try:
-                selected = anchor_step(self.grant, self.cap, planned, remaining, ratio, len(self.attempts))
+                selected = selected or anchor_step(self.grant, self.cap, planned, remaining, ratio, len(self.attempts))
             except Hold:
                 selected = None
             if selected is not None:
