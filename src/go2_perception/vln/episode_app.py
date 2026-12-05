@@ -21,7 +21,7 @@ from .bound_proposal import BoundProposalUI
 # Box sizes (half width, half height; image fractions) tried around the model's mark when
 # autonomous mode enrolls the target itself; the first with enough features is used.
 AUTO_ROI_HALF_SIZES = ((0.06, 0.12), (0.10, 0.18), (0.15, 0.25))
-AUTO_REENROLL_MAX = 2  # per episode, so an unmatchable mark cannot hold the robot in place
+AUTO_REENROLL_MAX = 3  # per episode, one per box size, so an unmatchable mark cannot hold the robot in place
 
 
 class EpisodeUI(BoundProposalUI):
@@ -217,7 +217,9 @@ class EpisodeUI(BoundProposalUI):
         reasons = []
         if point is not None:
             x, y = point
-            for half_w, half_h in AUTO_ROI_HALF_SIZES:
+            # Each re-enrollment starts one box size larger: a plain front alone gives too few
+            # well-spread features to match (2026-12-04 stove rONIb7 failed three times on the small box).
+            for half_w, half_h in AUTO_ROI_HALF_SIZES[min(getattr(self, "reenrolled", 0), len(AUTO_ROI_HALF_SIZES) - 1):]:
                 roi = [max(0.0, x - half_w), max(0.0, y - half_h), min(1.0, x + half_w), min(1.0, y + half_h)]
                 try:
                     self.review_image(dict(binding, action="identify", roi=roi))

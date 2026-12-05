@@ -283,3 +283,16 @@ def test_autonomous_identification_enrolls_the_model_mark_or_seeks_a_view(point)
     assert [c["action"] for c in calls] == ["identify", "identify"]  # the larger box after too few features
     assert calls[1]["roi"] == pytest.approx([0.4, 0.32, 0.6, 0.68])
     assert events[-1][0] == "episode_autonomous_identification" and events[-1][1]["decision"] == "identify"
+
+
+def test_autonomous_reenrollment_starts_with_a_larger_box():
+    calls = []
+    ui = SimpleNamespace(
+        grant={"operator": "yushan"}, reenrolled=2,
+        episode={"state": "IDENTIFYING", "last_observation": {"prediction_id": "p", "image_sha256": "h"}},
+        app=SimpleNamespace(predictions={"p": {"target_fraction": [0.5, 0.5]}},
+                            store=SimpleNamespace(event=lambda kind, t, **f: None)),
+        review_image=calls.append, last_error=None,
+    )
+    EpisodeUI.auto_identify(ui, 1.0)
+    assert calls[0]["roi"] == pytest.approx([0.35, 0.25, 0.65, 0.75])
