@@ -1,0 +1,33 @@
+{
+  "limits": {
+    "forward_m": 0.6,
+    "turn_rad": 0.5235987755982988,
+    "forward_mps": 1.0,
+    "turn_radps": 2.0,
+    "duration_s": 3.0,
+    "resend_period_s": 0.05,
+    "state_age_s": 0.25,
+    "geometry_age_s": 0.5,
+    "stationary_dwell_s": 1.0,
+    "auth_ttl_s": 15,
+    "pose_translation_m": 0.05,
+    "pose_yaw_rad": 0.05,
+    "lateral_m": 0.08,
+    "straight_yaw_rad": 0.1,
+    "turn_translation_m": 0.05
+  },
+  "mapping": {
+    "from_frame": "lightnav_decision",
+    "to_frame": "base_link",
+    "translation_m": null,
+    "translation_bound_m": 0.5,
+    "yaw_rad": 0.02941,
+    "yaw_uncertainty_rad": 0.05236,
+    "verified_actions": [
+      "forward"
+    ],
+    "orientation_basis": "relative_planar_heading_ccw"
+  },
+  "motion_profile": "go2-effective-v1",
+  "turn_scope": "operator_inspected_static_disc"
+}
