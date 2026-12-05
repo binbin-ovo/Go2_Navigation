@@ -428,6 +428,10 @@ class EpisodeExecutor(Executor):
                 return self.dispatch(p, evidence, selected)
             if remaining < MIN_FORWARD * SHORT_STEP_RATIO + ANCHOR_ARRIVE_M:
                 return self.finish("MODEL_STOPPED_ARRIVAL_UNVERIFIED", "remembered_target_within_step_resolution")
+            if geo.get("available") and geo.get("forward_clear_m", math.inf) < ARRIVAL_CLEARANCE_M:
+                # Facing the remembered target with no room for another step: LiDAR has the final
+                # say on distance (2026-12-05 iJT15l stood 0.24 m clear, then searched away).
+                return self.finish("MODEL_STOPPED_ARRIVAL_UNVERIFIED", "remembered_target_ahead_at_stopping_distance")
         offset = self.anchor_offset(p)
         if (plan is None and offset is not None and not grounded and self.anchor_turns < ANCHOR_TURN_MAX
                 and len(self.attempts) < self.grant["max_moves"]):
