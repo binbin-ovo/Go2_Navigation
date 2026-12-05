@@ -93,6 +93,7 @@ def parity(policy, commit, bench_commit):
             raise ValueError(f"source identity mismatch: {path}")
         result[key]["sha256"][path.as_posix()]=local
 
+    git(policy,"diff","--exit-code",commit,"HEAD","--","src/go2_perception","hardware")
     for name in MODULES:
         rel=Path("hardware/supervised_guards.py" if name=="supervised_guards"
                  else "src/"+name.replace(".","/")+".py")
@@ -100,7 +101,7 @@ def parity(policy, commit, bench_commit):
         if Path(mod.__file__).resolve()!=policy/rel:
             raise ValueError(f"wrong imported {name}: {mod.__file__}")
         check("policy",policy,commit,rel)
-    for rel in ("scripts/lightnav_worker.py","configs/pretrained_vln.yaml","configs/go2_front_camera_calibration.yaml",
+    for rel in ("scripts/vln_shadow_worker.py","scripts/lightnav_worker.py","configs/pretrained_vln.yaml","configs/go2_front_camera_calibration.yaml",
                 "examples/supervised_navigation/synthetic_cycle.json","requirements-pretrained-vln-macos-tested.txt"):
         check("policy",policy,commit,Path(rel))
     if (five_move.select_action is not navigation.select_action or
