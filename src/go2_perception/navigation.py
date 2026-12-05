@@ -96,7 +96,8 @@ def same_view(old, x, y, yaw, pose):
     )
 
 
-def select_action(grant, cap, proposal, evidence, views, attempts, was_aligned, *, inspected=None, target_heading=None):
+def select_action(grant, cap, proposal, evidence, views, attempts, was_aligned, *, inspected=None, target_heading=None,
+                  lost_at_target=False):
     """Choose HOLD/review, SEARCH or APPROACH from a bound image, native path and fresh geometry.
 
     The result is a selection. The separate executor grants or rejects each dispatch.
@@ -143,6 +144,11 @@ def select_action(grant, cap, proposal, evidence, views, attempts, was_aligned, 
             ) from exc
         area_check(grant, pose, action, attempts=attempts + 1)
         return dict(selection, action=action, source=source, reason=reason)
+
+    if lost_at_target and FINAL_MIN_CLEAR_M <= geo.get("forward_clear_m", 0.0) < FINAL_MAX_CLEAR_M:
+        # The verified target just filled the view after a step toward it: finish with the short
+        # final step instead of searching away (2026-12-04 stove suvY5B lost it at 0.42 m clear).
+        return checked(final_step(cap), "approach_policy", "final_step_after_target_filled_view")
 
     if found:
         bearing = image_bearing(

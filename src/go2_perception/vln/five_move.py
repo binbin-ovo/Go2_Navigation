@@ -79,6 +79,7 @@ class EpisodeExecutor(Executor):
         self.target_heading = None  # odometry yaw of the last verified instance
         self.target_xy, self.tracked = None, 0
         self.was_grounded = False  # the previous accepted view showed the verified target
+        self.blind_final = False  # the last move was the final step after the target filled the view
         self.attempts, self.views, self.predictions, self.observations = [], [], set(), set()
         self.found, self.aligned = False, False
         self.after = 0.0
@@ -350,11 +351,13 @@ class EpisodeExecutor(Executor):
             self.tracked = self.tracked + 1 if evidence["method"] == "tracked_instance_heading" else 0
         self.emit({"type": "episode_observation", "nonce": self.nonce, "proposal": p, "evidence": evidence})
         geo = ident["geometry"]
-        if (not grounded and was_grounded and self.attempts and self.attempts[-1]["direction"] == "forward"
-                and geo.get("available") and geo.get("forward_clear_m", math.inf) < ARRIVAL_CLEARANCE_M):
+        lost = (not grounded and (was_grounded or self.blind_final) and self.attempts
+                and self.attempts[-1]["direction"] == "forward" and geo.get("available"))
+        if lost and (self.blind_final or geo.get("forward_clear_m", math.inf) < ARRIVAL_CLEARANCE_M):
             # The target filled the view after a step toward it and the corridor is too short for
             # another: the robot stands at it (2026-12-04 aplYl6 turned away searching instead).
             return self.finish("MODEL_STOPPED_ARRIVAL_UNVERIFIED", "target_left_view_at_stopping_distance")
+        self.blind_final = False
         if p["native_stop"]:
             if not (grounded and self.stop_premature(p)):
                 return self.finish("MODEL_STOPPED_ARRIVAL_UNVERIFIED", "native_stop")
@@ -369,7 +372,7 @@ class EpisodeExecutor(Executor):
         try:
             selected = select_action(
                 self.grant, self.cap, p, evidence, self.views, len(self.attempts), self.aligned,
-                inspected=self.inspected, target_heading=self.target_heading,
+                inspected=self.inspected, target_heading=self.target_heading, lost_at_target=bool(lost),
             )
         except Hold as exc:
             if grounded and self.target_within_reach(p, evidence):
@@ -381,6 +384,7 @@ class EpisodeExecutor(Executor):
             self.state, self.reason = "IDENTIFYING", selected["reason"]
             return self.publish()
         selected["prediction_id"] = ident["prediction_id"]
+        self.blind_final = selected["reason"] == "final_step_after_target_filled_view"
         self.selection, self.aligned = selected, selected["aligned"]
         self.dispatch(p, evidence, selected)
 

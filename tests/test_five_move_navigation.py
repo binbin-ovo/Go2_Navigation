@@ -1000,3 +1000,23 @@ def test_final_approach_step_is_short_with_its_own_reserve():
     assert action["magnitude"] == 0.20 and action["segment"]["basis"] == "final_approach"
     assert action["segment"]["clearance_reserve"] == 0.20
     assert action["segment"]["required_clearance"] <= FINAL_MIN_CLEAR_M < FINAL_MAX_CLEAR_M
+
+
+@pytest.mark.parametrize("clear, expected", [(0.42, "forward"), (0.60, "left"), (0.38, None)])
+def test_target_that_filled_the_view_gets_the_final_step_not_a_search(clear, expected):
+    ex, _ = episode()
+    msg = observation(ex, 1, extent=0.7)
+    prop = msg["proposal"]
+    prop["identity"]["geometry"]["forward_clear_m"] = clear
+
+    def choose():
+        return select_action(ex.grant, ex.cap, prop, msg["evidence"], [], 0, False, inspected=[],
+                             lost_at_target=True)
+
+    if expected is None:  # below the final step's own clearance: the executor declares arrival instead
+        assert choose()["reason"] != "final_step_after_target_filled_view"
+        return
+    picked = choose()
+    assert picked["action"]["direction"] == expected
+    if expected == "forward":
+        assert picked["reason"] == "final_step_after_target_filled_view" and picked["action"]["magnitude"] == 0.20
