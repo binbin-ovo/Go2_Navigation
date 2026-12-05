@@ -21,6 +21,7 @@ from .bound_proposal import BoundProposalUI
 # Box sizes (half width, half height; image fractions) tried around the model's mark when
 # autonomous mode enrolls the target itself; the first with enough features is used.
 AUTO_ROI_HALF_SIZES = ((0.06, 0.12), (0.10, 0.18), (0.15, 0.25))
+AUTO_REENROLL_MAX = 2  # per episode, so an unmatchable mark cannot hold the robot in place
 
 
 class EpisodeUI(BoundProposalUI):
@@ -45,6 +46,7 @@ class EpisodeUI(BoundProposalUI):
         self.grant = self.ref = self.uncertain_review = None
         self.rejected = []
         self.links = []  # Verified views of the identified instance, newest first.
+        self.reenrolled = 0  # autonomous re-identifications of an unconfirmed mark
         self.processed_sequence = 0
         self.waiting = False
         self.abort = threading.Event()
@@ -279,6 +281,16 @@ class EpisodeUI(BoundProposalUI):
                 )
             evidence["previous_image_review"] = self.uncertain_review
             self.uncertain_review = None
+        if (self.settings.get("autonomous") and evidence["method"] == "reference_inconclusive_seek_view"
+                and pred.get("target_fraction") is not None and self.reenrolled < AUTO_REENROLL_MAX):
+            # Features failed to confirm the enrolled mark, yet the model still marks it: enroll this
+            # view again instead of turning away (2026-12-04 stove TNhEBb and dishwasher QWDVEI searched
+            # one way for ten moves with the target centred in the first view).
+            self.reenrolled += 1
+            self.app.store.event("episode_autonomous_reenrollment", self.app.monotonic(),
+                                 prediction_id=pred["prediction_id"], count=self.reenrolled,
+                                 reason=evidence.get("positive_reference", {}).get("reason"))
+            evidence.update(status="needs_identification", method="unverified_native_mark")
         self.waiting = True
         self.send("episode_observe", proposal=proposal, evidence=evidence)
 
