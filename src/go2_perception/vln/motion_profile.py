@@ -30,9 +30,14 @@ MIN_TURN = math.radians(12)  # left lead 10 deg
 assert all(m > RESPONSE[d][0] for m, d in ((MIN_FORWARD, "forward"), (MIN_TURN, "left"), (MIN_TURN, "right")))
 TURN_DRIFT_M = 0.10  # observed up to .07 m in the cited control tests
 # Farthest body point while spinning in place: head 0.40 m ahead of base_link (guard FRONT_M),
-# legs about 0.20 m to each side, hypot = 0.447 m. The disc adds the drift allowance once.
+# legs about 0.20 m to each side, hypot = 0.447 m. The disc adds TURN_REACH_MARGIN_M once.
 BODY_SWEEP_M = 0.45
-DISC_RADIUS_M = BODY_SWEEP_M + TURN_DRIFT_M
+# Margin kept around the turning body. It was the full 0.10 m drift allowance (disc 0.55 m) until
+# 2026-12-05: a chair leg at the edge of that disc stopped a search turn (NPQzXS) and the operator
+# asked for the smallest workable zone. The body itself reaches 0.45 m at the head, so this is the
+# floor; a turn that drifts more than the margin toward an object at the edge can touch it.
+TURN_REACH_MARGIN_M = 0.03
+DISC_RADIUS_M = BODY_SWEEP_M + TURN_REACH_MARGIN_M
 INSPECTION_TTL_S = 30.0
 EPS_M = 0.005
 EPS_YAW = 0.005

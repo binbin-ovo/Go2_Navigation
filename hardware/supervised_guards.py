@@ -33,7 +33,7 @@ from pathlib import Path
 
 import numpy as np
 
-from go2_perception.vln.motion_profile import DISC_RADIUS_M, PROFILE, TURN_DRIFT_M
+from go2_perception.vln.motion_profile import DISC_RADIUS_M, PROFILE, TURN_REACH_MARGIN_M
 
 # Robot footprint (Go2: ~0.70 m long, ~0.31 m wide, base_link near the trunk centre).
 FRONT_M = 0.40  # base_link to the front of the head, rounded up
@@ -132,10 +132,10 @@ def body_radius(bearing_rad):
 
 
 def turn_reach(bearing_deg):
-    """Farthest body point on each bearing during an in-place turn of up to TURN_SWEEP_DEG, plus drift."""
+    """Farthest body point on each bearing during an in-place turn of up to TURN_SWEEP_DEG, plus the margin."""
     offsets = np.radians(np.arange(-TURN_SWEEP_DEG, TURN_SWEEP_DEG + 0.5, 1.0))
     bearings = np.radians(np.asarray(bearing_deg, float))[..., None] - offsets
-    return body_radius(bearings).max(axis=-1) + TURN_DRIFT_M
+    return body_radius(bearings).max(axis=-1) + TURN_REACH_MARGIN_M
 
 
 # Reach depends only on bearing; a 1-degree table keeps the guard update near 1 ms instead of ~70 ms
@@ -152,8 +152,8 @@ def turn_disc(points, coef):
     returns out to 1 m. The correction is clipped to [-0.05, +0.10] m, so an object filling a
     sector still shows. A sector needs 15 floor returns for its own fit, uses the fit pooled over
     the sides with 8-14, and keeps the forward plane with fewer. A return vetoes the turn only
-    inside the body's swept reach (turn_reach): an in-place turn reaches 0.55 m only near the
-    corners and about 0.33 m beside the robot.
+    inside the body's swept reach (turn_reach): an in-place turn reaches 0.48 m only near the
+    corners and about 0.26 m beside the robot (inside the 0.30 m the LiDAR cannot see).
     """
     radius = np.hypot(points[:, 0], points[:, 1])
     bearing = np.degrees(np.arctan2(points[:, 1], points[:, 0]))
