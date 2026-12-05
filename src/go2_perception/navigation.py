@@ -510,7 +510,9 @@ def anchor_step(grant, cap, proposal, remaining, ratio, attempts):
 # Final approach at half speed (operator request 2026-12-05, to end about 0.20 m from the target).
 # Dispatch charges geometry age x speed, so half the speed halves the clearance a step cannot use.
 # The 0.05 m stop lead is a first setting for this speed, not a measured response.
-SLOW_SPEED_MPS, SLOW_LEAD_M, SLOW_MIN_M, SLOW_MAX_M, SLOW_RANGE_M = 0.5, 0.05, 0.10, 0.30, 0.40
+# Range 0.50 m: the 1.0 m/s approach is staged to arrive about 0.40 m clear, and 2026-12-05 6e6PAW
+# arrived at 0.42 m, just outside a 0.40 m range, so the slow step was never taken.
+SLOW_SPEED_MPS, SLOW_LEAD_M, SLOW_MIN_M, SLOW_MAX_M, SLOW_RANGE_M = 0.5, 0.05, 0.10, 0.40, 0.50
 SLOW_GOAL_CLEAR_M = ANCHOR_STANDOFF_M - 0.10  # forward_clear_m already stops 0.10 m before the head
 
 
