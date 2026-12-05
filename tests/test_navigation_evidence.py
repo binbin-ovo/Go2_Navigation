@@ -220,7 +220,7 @@ def test_public_supervised_limits_are_forwarded_and_validated(monkeypatch):
         "--alignment-deg",
         "14.0",
     )
-    for flags in (["--move-budget", "11"], ["--alignment-deg", "nan"], ["--episode-seconds", "361"]):
+    for flags in (["--move-budget", "21"], ["--alignment-deg", "nan"], ["--episode-seconds", "361"]):
         with pytest.raises(SystemExit):
             app.supervised_operator(["--prepare-only", *flags])
     for args in (["--min-free-disk-gb", "0"], ["--run-quota-gb", "nan"]):

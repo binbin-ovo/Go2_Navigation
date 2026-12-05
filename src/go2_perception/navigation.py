@@ -62,7 +62,9 @@ def as_instruction(text):
 # Bounds enforced independently by the executor. The public defaults match the episode CLI.
 DEFAULT_MOVES = 5
 # ~0.5 m per forward step plus turns: a 3 m approach needs more than five moves (2026-12-04 9eZ1cF).
-MAX_MOVES = 10
+# A target that starts out of view needs a full-circle search first: 30 deg turns land near
+# 29 deg, so about 13 turns, plus the approach (2026-12-04: ten search turns covered 290 deg).
+MAX_MOVES = 20
 DEFAULT_SECONDS = 60.0
 # Five decisions, each ~2.5 s of inference plus ~6 s of motion and stillness checks, and an
 # operator re-identification on a plain target do not fit in 60 s (2026-11-22, trial yFm26n);

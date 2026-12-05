@@ -108,7 +108,7 @@
         "max_moves": {
           "type": "integer",
           "minimum": 1,
-          "maximum": 10
+          "maximum": 20
         },
         "area_inspected": {
           "const": true
@@ -186,23 +186,23 @@
         "moves": {
           "type": "integer",
           "minimum": 0,
-          "maximum": 10
+          "maximum": 20
         },
         "max_moves": {
           "type": "integer",
           "minimum": 1,
-          "maximum": 10
+          "maximum": 20
         },
         "attempts": {
           "type": "array",
-          "maxItems": 10,
+          "maxItems": 20,
           "items": {
             "type": "object",
             "properties": {
               "slot": {
                 "type": "integer",
                 "minimum": 1,
-                "maximum": 10
+                "maximum": 20
               },
               "action_id": {
                 "type": "string",
@@ -334,7 +334,7 @@
         "expected_moves": {
           "type": "integer",
           "minimum": 0,
-          "maximum": 10
+          "maximum": 20
         },
         "expected_outcome": {
           "enum": [

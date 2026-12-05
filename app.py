@@ -125,7 +125,7 @@ def supervised_operator(argv):
     parser.add_argument("--operator", default="", help="prefilled operator name recorded with the run")
     options = parser.parse_args(argv)
     if not valid_episode_limits(options):
-        parser.error("limits: 1–10 moves, 5–360 seconds, 1.2–3 m area radius, 8–18 degrees alignment")
+        parser.error("limits: 1–20 moves, 5–360 seconds, 1.2–3 m area radius, 8–18 degrees alignment")
     action = "--prepare-only" if options.prepare_only else "--live-exclusive"
     launcher = ROOT / "hardware/launch_supervised.sh"
     fields = ("move_budget", "episode_seconds", "area_radius_m", "alignment_deg")

@@ -450,7 +450,7 @@ def test_archive_native_current_uses_grid_index_but_hashes_the_correct_job_frame
     assert prediction_source_image(request, {"native_selected_frame_indices": [0, 7]}, tmp_path) is None
 
 
-@pytest.mark.parametrize("budget", [0, 11, False])
+@pytest.mark.parametrize("budget", [0, 21, False])
 def test_child_rejects_grant_outside_dispatch_cap(budget):
     clock = Clock()
     ex = EpisodeExecutor(
@@ -494,7 +494,7 @@ def test_published_contract_accepts_actual_grant_active_terminal_and_fixture():
     for event in events:
         if event["type"] == "episode_state":
             validator.validate(event["episode"])
-    assert not validator.is_valid(dict(ex.grant, max_moves=11))
+    assert not validator.is_valid(dict(ex.grant, max_moves=21))
     assert not validator.is_valid(dict(ex.public(), outcome="GOAL_VISIBLE"))
 
 
